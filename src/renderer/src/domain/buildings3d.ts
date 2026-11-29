@@ -1,3 +1,5 @@
+import { quadLevels, quadTriangulate, type QuadGrid } from './quadMesh'
+import { TOLERANCE_PER_M } from './lod'
 import { fallbackHeight, type Building, type Ring } from './geo/buildings'
 
 /**
@@ -34,6 +36,9 @@ const FILL_PASSES = 6
 const WALL_FOOTING_M = 0.5
 /** Au-delà de cette part de pixels sans LiDAR, le bâtiment est un volume BD TOPO de repli. */
 const MAX_MISSING_SHARE = 0.5
+/** Pans de toit : blocs de 32 × 32 cases au plus, fusionnés si plans à 8 cm près (bruit du LiDAR). */
+const ROOF_BLOCK = 32
+const ROOF_TOLERANCE_M = 0.08
 
 export interface BuildingGeometry {
   positions: number[]
@@ -132,7 +137,9 @@ export function buildBuildingGeometry(
   buildingAt: Int32Array,
   mns: Grid,
   groundAltitude: (x: number, y: number) => number,
-  toScene: ToScene
+  toScene: ToScene,
+  /** Position de l'œil (Lambert 93), pour simplifier davantage les toits lointains. */
+  eye?: { x: number; y: number }
 ): BuildingGeometry {
   const out: BuildingGeometry = {
     positions: [],
@@ -331,25 +338,58 @@ export function buildBuildingGeometry(
       if (shared[i] < 0) shared[i] = push(vx(c), vy(r), roof[i], kind)
       return shared[i]
     }
-    for (let r = r0; r < r1; r++)
-      for (let c = c0; c < c1; c++) {
-        const corners = [isInside(r, c), isInside(r, c + 1), isInside(r + 1, c), isInside(r + 1, c + 1)]
-        const anyInside = corners.some(Boolean)
-        const cut = crossed[at(r, c)] === 1
-        if (!cut && corners.every(Boolean)) {
-          const a = vertex(r, c)
-          const b = vertex(r, c + 1)
-          const d = vertex(r + 1, c)
-          const e = vertex(r + 1, c + 1)
-          out.indices.push(a, d, b, b, d, e)
-          continue
-        }
-        if (!cut && !anyInside) continue
-        // Case de bord : partie exacte de la case couverte par l'emprise (cours comprises).
-        for (const tri of fillCell(edges, vx(c), vy(r + 1), vx(c + 1), vy(r))) {
-          for (const [x, y] of tri) out.indices.push(push(x, y, roofAt(x, y), kind))
-        }
+    // Sommets des cases de bord partagés entre triangles voisins (au millimètre près) : bien moins de
+    // sommets, et un toit d'un seul tenant pour le calcul des normales.
+    const edgeVertices = new Map<number, number>()
+    const edgeVertex = (x: number, y: number): number => {
+      const key = Math.round((x - mns.minX) * 1000) * 1e7 + Math.round((mns.maxY - y) * 1000)
+      let v = edgeVertices.get(key)
+      if (v === undefined) {
+        v = push(x, y, roofAt(x, y), kind)
+        edgeVertices.set(key, v)
       }
+      return v
+    }
+    const cell = (r: number, c: number): void => {
+      const corners = [isInside(r, c), isInside(r, c + 1), isInside(r + 1, c), isInside(r + 1, c + 1)]
+      const anyInside = corners.some(Boolean)
+      const cut = crossed[at(r, c)] === 1
+      if (!cut && corners.every(Boolean)) {
+        const a = vertex(r, c)
+        const b = vertex(r, c + 1)
+        const d = vertex(r + 1, c)
+        const e = vertex(r + 1, c + 1)
+        out.indices.push(a, d, b, b, d, e)
+        return
+      }
+      if (!cut && !anyInside) return
+      // Case de bord : partie exacte de la case couverte par l'emprise (cours comprises).
+      for (const tri of fillCell(edges, vx(c), vy(r + 1), vx(c + 1), vy(r))) {
+        for (const [x, y] of tri) out.indices.push(edgeVertex(x, y))
+      }
+    }
+    // Pans de toit plans : quadtree équilibré sur les cases pleines (ni bord, ni découpe), plan à
+    // ROOF_TOLERANCE_M près ; sans fissure (voir quadMesh). Les cases de bord restent découpées.
+    const full = (r: number, c: number) =>
+      crossed[at(r, c)] !== 1 && isInside(r, c) && isInside(r, c + 1) && isInside(r + 1, c) && isInside(r + 1, c + 1)
+    const roofGrid: QuadGrid = {
+      rows: r1 - r0,
+      cols: c1 - c0,
+      height: (r, c) => roof[at(r0 + r, c0 + c)],
+      cellOk: (r, c) => full(r0 + r, c0 + c),
+      tolerance: (r, c, s) =>
+        eye
+          ? Math.max(ROOF_TOLERANCE_M, Math.hypot(vx(c0 + c + s / 2) - eye.x, vy(r0 + r + s / 2) - eye.y) * TOLERANCE_PER_M)
+          : ROOF_TOLERANCE_M,
+      maxSize: ROOF_BLOCK
+    }
+    quadTriangulate(
+      roofGrid,
+      quadLevels(roofGrid),
+      (r, c) => vertex(r0 + r, c0 + c),
+      (r, c) => cell(r0 + r, c0 + c),
+      out.indices
+    )
 
     // 4. Murs : chaque arête du contour, coupée aux lignes de grille, extrudée du sol au toit.
     for (const poly of building.polygons)

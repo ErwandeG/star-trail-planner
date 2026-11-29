@@ -133,8 +133,7 @@ function cloudStrip(w: NightWeather): HTMLElement {
 
 export function setupCalendar(
   elements: CalendarElements,
-  initialPlace: Place,
-  onOpenSky: (night: CalendarDay) => void
+  initialPlace: Place
 ): MoonCalendar {
   const today = parisDayOf(new Date())
   let place = initialPlace
@@ -236,12 +235,6 @@ export function setupCalendar(
         d.append(el('p', 'detail-line', msg))
       }
     }
-
-    const open = el('button', 'detail-action', 'Voir le ciel cette nuit depuis le lieu de calcul')
-    open.type = 'button'
-    open.addEventListener('click', () => onOpenSky(night.day))
-    d.append(open)
-    d.append(el('p', 'detail-hint', 'Ou double-cliquez sur la carte pour voir le ciel depuis un autre point.'))
   }
 
   function render(): void {
