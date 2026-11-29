@@ -25,7 +25,10 @@ import {
   clampReliefDistance
 } from '../../domain/preferences'
 import { loadPreferences, savePreferences } from '../../services/storage'
-import { EXPORT_LONG_SIDE_PX, composeCapture, saveCapture } from './exportImage'
+import { EXPORT_LONG_SIDE_PX, composeCapture } from './exportImage'
+import { platform } from '../../platform'
+import { setupComfort } from './comfort'
+import { setupViewControls } from './viewControls'
 import { createMiniMap } from './miniMap'
 import { SkyScene } from './scene'
 import { createSceneLoader } from './sceneLoader'
@@ -49,7 +52,7 @@ import {
   setLightPollutionOn
 } from '../../services/lightPollutionMap'
 import { setupMovement } from './movement'
-import { createSkyState, toPreferences, type Observer } from './skyState'
+import { createSkyState, toPreferences, unwrapAzimuth, type Observer } from './skyState'
 import { allStars, polarisIndex, trailSamples } from './starCatalog'
 import {
   captureFileName,
@@ -77,6 +80,8 @@ interface SkyElements {
   stage: HTMLElement
   frame: HTMLElement
   canvas: HTMLCanvasElement
+  /** Cadre de la photo dessiné par-dessus la vue, quand elle occupe toute la zone (téléphone). */
+  frameMark: HTMLElement
   hud: HTMLElement
   warnings: HTMLElement
   focal: HTMLInputElement
@@ -96,6 +101,11 @@ interface SkyElements {
   rollNum: HTMLInputElement
   treesOn: HTMLButtonElement
   hdOn: HTMLButtonElement
+  /** Viser avec le téléphone (boussole et gyroscope). */
+  aim: HTMLButtonElement
+  nightOn: HTMLButtonElement
+  awakeOn: HTMLButtonElement
+  inertiaOn: HTMLButtonElement
   lpOn: HTMLButtonElement
   procRaw: HTMLButtonElement
   procStandard: HTMLButtonElement
@@ -302,23 +312,52 @@ export function setupSkyView(el: SkyElements, onClose: (observer: Observer) => v
   }
 
   // --- Cadre : le canevas a exactement le rapport du capteur, centré dans la zone ---
+  // Sur téléphone (variable CSS --frame-fill), la vue occupe toute la zone et le cadre de la photo est
+  // dessiné par-dessus : la scène est alors rendue avec un champ élargi d'autant.
+  /** Hauteur du canevas / hauteur du cadre de la photo (1 quand le canevas est le cadre). */
+  let renderScale = 1
+  let renderAspect = 1.5
   function layout(): void {
     const { width: fw, height: fh } = frame()
     const aspect = fw / fh
     const box = el.stage.getBoundingClientRect()
-    const maxW = Math.max(100, box.width - 24)
-    const maxH = Math.max(100, box.height - 24)
+    const fill = getComputedStyle(el.stage).getPropertyValue('--frame-fill').trim() === '1'
+    const margin = fill ? 16 : 24
+    const maxW = Math.max(100, box.width - margin)
+    const maxH = Math.max(100, box.height - margin)
     let w = maxW
     let h = w / aspect
     if (h > maxH) {
       h = maxH
       w = h * aspect
     }
-    el.frame.style.width = `${Math.floor(w)}px`
-    el.frame.style.height = `${Math.floor(h)}px`
-    scene.setSize(Math.floor(w), Math.floor(h))
+    if (fill) {
+      const W = Math.max(100, Math.floor(box.width))
+      const H = Math.max(100, Math.floor(box.height))
+      el.frame.style.width = `${W}px`
+      el.frame.style.height = `${H}px`
+      el.frameMark.style.width = `${Math.floor(w)}px`
+      el.frameMark.style.height = `${Math.floor(h)}px`
+      el.frameMark.hidden = false
+      renderScale = H / Math.floor(h)
+      renderAspect = W / H
+      scene.setSize(W, H)
+    } else {
+      el.frame.style.width = `${Math.floor(w)}px`
+      el.frame.style.height = `${Math.floor(h)}px`
+      el.frameMark.hidden = true
+      renderScale = 1
+      renderAspect = aspect
+      scene.setSize(Math.floor(w), Math.floor(h))
+    }
     draw()
   }
+  /** Champ vertical rendu à l'écran (degrés) : celui de la photo, élargi si la vue déborde du cadre. */
+  const viewFovV = () =>
+    renderScale === 1 ? fov().v : (2 * Math.atan(Math.tan((fov().v * Math.PI) / 360) * renderScale) * 180) / Math.PI
+  window.addEventListener('resize', () => {
+    if (!el.root.hidden) layout()
+  })
 
   let pending = false
   function draw(): void {
@@ -326,8 +365,7 @@ export function setupSkyView(el: SkyElements, onClose: (observer: Observer) => v
     pending = true
     requestAnimationFrame(() => {
       pending = false
-      const { width: fw, height: fh } = frame()
-      scene.setView(state.azimuth, state.altitude, fov().v, fw / fh, state.roll)
+      scene.setView(state.azimuth, state.altitude, viewFovV(), renderAspect, state.roll)
       scene.render()
       renderHud()
       // La mini-carte suit sans être redessinée à chaque image.
@@ -609,7 +647,9 @@ export function setupSkyView(el: SkyElements, onClose: (observer: Observer) => v
     const ratio = window.devicePixelRatio
     scene.renderer.setPixelRatio(1)
     scene.setSize(w, h)
-    scene.setPointScale(w / Math.max(1, el.canvas.clientWidth))
+    // Étoiles à la même taille relative qu'à l'écran, par rapport au cadre de la photo.
+    const shownWidth = renderScale === 1 ? el.canvas.clientWidth : el.frameMark.clientWidth
+    scene.setPointScale(w / Math.max(1, shownWidth))
     scene.setView(state.azimuth, state.altitude, fov().v, aspect, state.roll)
     scene.render()
     const capture = composeCapture(el.canvas, captureInfo(state, fov(), moonInfo))
@@ -621,23 +661,21 @@ export function setupSkyView(el: SkyElements, onClose: (observer: Observer) => v
 
   el.exportButton.addEventListener('click', async () => {
     try {
-      await saveCapture(renderForExport(), captureFileName(state))
+      await platform.saveImage(renderForExport(), captureFileName(state))
     } catch (e) {
       el.terrain.textContent = `Export impossible : ${(e as Error).message}`
       el.terrain.dataset.tone = 'error'
     }
   })
   el.moon.addEventListener('click', () => {
-    // On garde la continuité de l'azimut pour ne pas faire un tour complet.
-    let az = moonInfo.azimuth
-    while (az - state.azimuth > 180) az -= 360
-    while (state.azimuth - az > 180) az += 360
-    state.azimuth = az
+    state.azimuth = unwrapAzimuth(moonInfo.azimuth, state.azimuth)
     state.altitude = moonInfo.altitude
     draw()
   })
   el.back.addEventListener('click', () => {
     el.root.hidden = true
+    controls.stopAim()
+    comfort.apply() // vue fermée : l'écran peut de nouveau se mettre en veille
     onClose(state.observer)
   })
   // Échap : retour à la carte (sauf dans un champ de saisie, où Échap annule la saisie).
@@ -649,27 +687,28 @@ export function setupSkyView(el: SkyElements, onClose: (observer: Observer) => v
     el.back.click()
   })
 
-  // Glisser pour tourner : on « attrape » le ciel.
-  let drag: { x: number; y: number; az: number; alt: number } | null = null
-  el.canvas.tabIndex = 0
-  el.canvas.addEventListener('pointerdown', (e) => {
-    // Le focus quitte les curseurs : les flèches du clavier servent alors à marcher.
-    el.canvas.focus()
-    drag = { x: e.clientX, y: e.clientY, az: state.azimuth, alt: state.altitude }
-    el.canvas.setPointerCapture(e.pointerId)
+  // --- Commandes au doigt et au téléphone, confort (modules à part) ---
+  const controls = setupViewControls({
+    canvas: el.canvas,
+    aimButton: el.aim,
+    takeOverButtons: [el.pole, el.moon],
+    state,
+    viewFovV,
+    draw: () => draw(),
+    syncInputs,
+    renderHud,
+    scheduleSky,
+    rememberSettings,
+    setRoll,
+    walk: (forward, right) => walkStep(forward, right),
+    stopWalking: () => stopWalking(),
+    aimAtPole,
+    showError: (message) => {
+      el.terrain.textContent = message
+      el.terrain.dataset.tone = 'error'
+    }
   })
-  el.canvas.addEventListener('pointermove', (e) => {
-    if (!drag) return
-    const degPerPx = fov().v / el.canvas.clientHeight
-    state.azimuth = drag.az - (e.clientX - drag.x) * degPerPx
-    state.altitude = Math.max(-30, Math.min(90, drag.alt + (e.clientY - drag.y) * degPerPx))
-    draw()
-  })
-  const endDrag = () => {
-    drag = null
-  }
-  el.canvas.addEventListener('pointerup', endDrag)
-  el.canvas.addEventListener('pointercancel', endDrag)
+  const comfort = setupComfort(el, state, () => !el.root.hidden, rememberSettings)
 
   new ResizeObserver(() => {
     if (!el.root.hidden) layout()
@@ -698,7 +737,7 @@ export function setupSkyView(el: SkyElements, onClose: (observer: Observer) => v
   const { placeEye, loadBuildings, loadRelief, scheduleRelief } = loader
 
   // --- Déplacement : marche et hauteur au clavier, saut vers un point de la mini-carte ---
-  const { moveTo } = setupMovement({
+  const { moveTo, step: walkStep, stopWalking } = setupMovement({
     state,
     loader,
     isActive: () => !el.root.hidden,
@@ -758,6 +797,7 @@ export function setupSkyView(el: SkyElements, onClose: (observer: Observer) => v
       el.place.textContent = observer.label
       showCoords()
       el.root.hidden = false
+      comfort.apply()
       syncInputs()
       recomputeSky()
       aimAtPole()

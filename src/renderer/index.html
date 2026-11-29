@@ -2,9 +2,10 @@
 <html lang="fr">
   <head>
     <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://data.geopf.fr; connect-src 'self' https://api.open-meteo.com https://data.geopf.fr https://data.strasbourg.eu https://s3.eu-west-2.wasabisys.com"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://data.geopf.fr; connect-src 'self' https://api.open-meteo.com https://data.geopf.fr https://data.strasbourg.eu https://s3.eu-west-2.wasabisys.com"
     />
     <title>Star Trail Planner</title>
   </head>
@@ -13,6 +14,13 @@
       <aside class="panel">
         <h1 class="app-title">Star Trail Planner</h1>
 
+        <!-- Téléphone : en-tête du tiroir des réglages de la vue 3D. -->
+        <div class="sheet-head phone-only">
+          <span class="sheet-grip" aria-hidden="true"></span>
+          <strong>Réglages</strong>
+          <button id="sheet-close" class="sheet-close" type="button">Fermer</button>
+        </div>
+
         <div id="panel-tabs" class="panel-tabs" role="tablist" hidden>
           <button id="tab-place" type="button" role="tab" aria-selected="true" aria-controls="pane-place">Lieu et calendrier</button>
           <button id="tab-settings" type="button" role="tab" aria-selected="false" aria-controls="pane-settings">Réglages</button>
@@ -20,6 +28,8 @@
 
         <div id="pane-place" class="pane" role="tabpanel">
 
+        <!-- Recherche d'adresse : dans le panneau sur ordinateur, en haut de la carte sur téléphone. -->
+        <div id="search-box" class="search-box">
         <form class="search" id="search-form" autocomplete="off">
           <label class="search-label" for="search-input">Adresse ou ville</label>
           <div class="search-row">
@@ -36,13 +46,16 @@
 
         <p id="search-message" class="message" role="status" hidden></p>
         <ul id="search-results" class="results" hidden></ul>
+        </div>
 
         <section class="current" aria-labelledby="current-title">
           <h2 id="current-title" class="section-title">Lieu de calcul</h2>
           <p id="current-label" class="current-label"></p>
           <p id="current-meta" class="current-meta"></p>
           <button id="open-sky" class="detail-action" type="button">Voir le ciel depuis le lieu de calcul</button>
-          <p class="detail-hint">À la nuit choisie dans le calendrier. Double-cliquez sur la carte pour un autre point.</p>
+          <p id="open-sky-hint" class="detail-hint">À la nuit choisie dans le calendrier. Double-cliquez sur la carte pour un autre point.</p>
+          <button id="prepare-offline" class="secondary-action" type="button">Préparer ce lieu pour le terrain</button>
+          <p id="prepare-status" class="detail-hint" role="status">Télécharge la carte, les bâtiments, le relief et la météo de ce lieu pour s’en servir sans réseau.</p>
         </section>
 
         <section class="calendar" aria-labelledby="calendar-title">
@@ -207,6 +220,30 @@
                 </div>
               </div>
             </fieldset>
+
+            <fieldset class="group">
+              <legend>Confort</legend>
+              <div class="ctrl">
+                <div class="ctrl-head">
+                  <span class="ctrl-label">Mode nuit rouge</span>
+                  <button id="night-on" class="switch" type="button" role="switch" aria-checked="false" aria-label="Mode nuit rouge" title="Tout l’écran en rouge, pour garder la vision de nuit sur le terrain"><span class="switch-knob"></span></button>
+                </div>
+              </div>
+              <div class="ctrl phone-only">
+                <div class="ctrl-head">
+                  <span class="ctrl-label">Écran toujours allumé</span>
+                  <button id="awake-on" class="switch" type="button" role="switch" aria-checked="true" aria-label="Écran toujours allumé"><span class="switch-knob"></span></button>
+                </div>
+                <p class="ctrl-hint">Pendant la vue 3D seulement.</p>
+              </div>
+              <div class="ctrl phone-only">
+                <div class="ctrl-head">
+                  <span class="ctrl-label">Inertie du regard</span>
+                  <button id="inertia-on" class="switch" type="button" role="switch" aria-checked="true" aria-label="Inertie du regard"><span class="switch-knob"></span></button>
+                </div>
+                <p class="ctrl-hint">La vue continue un peu sur sa lancée quand on lâche le doigt.</p>
+              </div>
+            </fieldset>
           </div>
 
           <p class="sky-credit">
@@ -228,6 +265,8 @@
 
       <main class="main">
         <div id="map" class="map" aria-label="Carte"></div>
+        <div id="map-search" class="map-search phone-only"></div>
+        <button id="locate" class="map-locate phone-only" type="button">📍 Je suis ici</button>
         <p id="map-hint" class="map-hint">Cliquez pour choisir le point · double-cliquez pour voir le ciel en 3D.</p>
 
         <section id="sky" class="sky" hidden aria-label="Vue du ciel à hauteur d’homme">
@@ -239,14 +278,17 @@
               <span id="sky-terrain" class="sky-sub"></span>
               <span id="sky-panel-summary" class="sky-sub sky-summary"></span>
             </div>
-            <button id="sky-export" class="sky-btn" type="button" title="Enregistrer l’image du cadre avec le lieu, l’heure et les réglages">Exporter l’image</button>
-            <button id="sky-moon" class="sky-btn" type="button">Viser la Lune</button>
-            <button id="sky-pole" class="sky-btn sky-btn-accent" type="button">Viser le pôle</button>
+            <button id="sky-export" class="sky-btn" type="button" title="Enregistrer l’image du cadre avec le lieu, l’heure et les réglages"><span class="label-long">Exporter l’image</span><span class="label-short">Image</span></button>
+            <button id="sky-moon" class="sky-btn" type="button" aria-label="Viser la Lune"><span class="label-long">Viser la Lune</span><span class="label-short">Lune</span></button>
+            <button id="sky-pole" class="sky-btn sky-btn-accent" type="button" aria-label="Viser le pôle"><span class="label-long">Viser le pôle</span><span class="label-short">Pôle</span></button>
+            <button id="sky-aim" class="sky-btn phone-only" type="button" aria-pressed="false" title="La vue suit le téléphone : visez à travers l’objectif arrière"><span class="label-long">Viser avec le téléphone</span><span class="label-short">Viser</span></button>
+            <button id="sky-settings" class="sky-btn phone-only" type="button" aria-expanded="false">Réglages</button>
           </header>
 
           <div id="sky-stage" class="sky-stage">
             <div id="sky-frame" class="sky-frame">
               <canvas id="sky-canvas"></canvas>
+              <div id="sky-frame-mark" class="sky-frame-mark" aria-hidden="true" hidden></div>
               <div class="sky-cross" aria-hidden="true"></div>
               <div id="sky-hud" class="sky-hud"></div>
             </div>
@@ -271,6 +313,13 @@
 
         </section>
       </main>
+
+      <!-- Téléphone : onglets en bas de l'écran (masqués sur ordinateur). -->
+      <nav id="phone-tabs" class="phone-tabs" role="tablist" aria-label="Sections" hidden>
+        <button id="phone-tab-map" type="button" role="tab" aria-selected="true"><span aria-hidden="true">🗺️</span>Carte</button>
+        <button id="phone-tab-calendar" type="button" role="tab" aria-selected="false"><span aria-hidden="true">📅</span>Calendrier et météo</button>
+        <button id="phone-tab-sky" type="button" role="tab" aria-selected="false"><span aria-hidden="true">✨</span>Ciel</button>
+      </nav>
     </div>
     <script type="module" src="./src/main.ts"></script>
   </body>

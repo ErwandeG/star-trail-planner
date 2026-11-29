@@ -1,7 +1,7 @@
 import L from 'leaflet'
 import { fromLocal, localFrame, stepToward } from '../../domain/geo/local'
 import { SCENE_RADIUS_M } from '../../domain/scene3d/terrain'
-import { PLAN_IGN_URL } from '../map'
+import { cachedPlanLayer } from '../map'
 
 export interface MiniMap {
   /** Position de l'observateur, direction visée et champ horizontal (degrés). */
@@ -33,7 +33,7 @@ export function createMiniMap(
     minZoom: 7,
     maxZoom: 19
   }).setView([48.5734, 7.7521], 18)
-  L.tileLayer(PLAN_IGN_URL, { maxZoom: 19 }).addTo(map)
+  cachedPlanLayer({ maxZoom: 19 }).addTo(map)
   L.control.zoom({ position: 'topright' }).addTo(map)
 
   const zone = L.circle([0, 0], {

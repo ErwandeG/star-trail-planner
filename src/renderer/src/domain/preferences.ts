@@ -36,6 +36,12 @@ export interface ViewPreferences {
   reliefOn: boolean
   /** Distance jusqu'à laquelle on cherche le relief, en mètres. */
   reliefDistanceM: number
+  /** Au doigt : la vue continue sur sa lancée après le lâcher. */
+  inertia: boolean
+  /** Téléphone : écran maintenu allumé pendant la vue 3D. */
+  keepAwake: boolean
+  /** Mode nuit rouge : tout l'écran en rouge, pour préserver la vision nocturne. */
+  nightRed: boolean
 }
 
 export const RELIEF_DISTANCE_MIN_M = 200
@@ -64,7 +70,10 @@ export const DEFAULT_PREFERENCES: ViewPreferences = {
   processing: 'standard',
   hdBuildings: false,
   reliefOn: false,
-  reliefDistanceM: 5000
+  reliefDistanceM: 5000,
+  inertia: true,
+  keepAwake: true,
+  nightRed: false
 }
 
 /** Hauteur d'œil bornée et arrondie au centimètre. */
@@ -103,6 +112,9 @@ export function sanitizePreferences(raw: unknown): ViewPreferences {
     processing: PROCESSINGS.includes(p.processing as Processing) ? (p.processing as Processing) : d.processing,
     hdBuildings: typeof p.hdBuildings === 'boolean' ? p.hdBuildings : d.hdBuildings,
     reliefOn: typeof p.reliefOn === 'boolean' ? p.reliefOn : d.reliefOn,
-    reliefDistanceM: relief === undefined ? d.reliefDistanceM : clampReliefDistance(relief)
+    reliefDistanceM: relief === undefined ? d.reliefDistanceM : clampReliefDistance(relief),
+    inertia: typeof p.inertia === 'boolean' ? p.inertia : d.inertia,
+    keepAwake: typeof p.keepAwake === 'boolean' ? p.keepAwake : d.keepAwake,
+    nightRed: typeof p.nightRed === 'boolean' ? p.nightRed : d.nightRed
   }
 }

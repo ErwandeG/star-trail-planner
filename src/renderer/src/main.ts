@@ -1,14 +1,17 @@
 import './style.css'
 import { kindLabel, type Place } from './domain/place'
 import type { CalendarDay } from './domain/time'
+import { platform } from './platform'
+import { cacheClear, cacheStats } from './services/cache'
 import { checkPointInFrance } from './services/geocoding'
-import { loadLastPlace, saveLastPlace } from './services/storage'
+import { prepareZone } from './services/offlineZone'
+import { loadLastPlace, loadPreferences, saveLastPlace } from './services/storage'
 import { setupCalendar } from './ui/calendar'
 import { createMap } from './ui/map'
+import { setupPhoneLayout } from './ui/mobile/phoneLayout'
 import { setupSearch } from './ui/search'
-import { setupSkyView, type Observer } from './ui/sky/skyView'
 import { setupSidebar } from './ui/sidebar'
-import { cacheClear, cacheStats } from './services/cache'
+import { setupSkyView, type Observer } from './ui/sky/skyView'
 
 function byId<T extends HTMLElement>(id: string): T {
   const el = document.getElementById(id)
@@ -20,7 +23,14 @@ const currentLabel = byId<HTMLParagraphElement>('current-label')
 const currentMeta = byId<HTMLParagraphElement>('current-meta')
 const mapEl = byId('map')
 const mapHint = byId('map-hint')
-const HINT = 'Cliquez pour choisir le point · double-cliquez pour voir le ciel en 3D.'
+const HINT = platform.touch
+  ? 'Touchez pour choisir le point · touchez deux fois pour voir le ciel en 3D.'
+  : 'Cliquez pour choisir le point · double-cliquez pour voir le ciel en 3D.'
+mapHint.textContent = HINT
+byId('open-sky-hint').textContent = platform.touch
+  ? 'À la nuit choisie dans le calendrier. Touchez deux fois la carte pour un autre point.'
+  : 'À la nuit choisie dans le calendrier. Double-cliquez sur la carte pour un autre point.'
+byId('sky-export').hidden = !platform.canExportImage
 
 function showCurrent(place: Place): void {
   currentLabel.textContent = place.label
@@ -52,6 +62,7 @@ const sky = setupSkyView(
     back: byId('sky-back'),
     pole: byId('sky-pole'),
     moon: byId('sky-moon'),
+    aim: byId('sky-aim'),
     exportButton: byId('sky-export'),
     place: byId('sky-place'),
     coords: byId('sky-coords'),
@@ -59,6 +70,7 @@ const sky = setupSkyView(
     stage: byId('sky-stage'),
     frame: byId('sky-frame'),
     canvas: byId('sky-canvas'),
+    frameMark: byId('sky-frame-mark'),
     hud: byId('sky-hud'),
     warnings: byId('sky-warnings'),
     focal: byId('focal'),
@@ -78,6 +90,9 @@ const sky = setupSkyView(
     rollNum: byId('roll-num'),
     treesOn: byId('trees-on'),
     hdOn: byId('hd-on'),
+    nightOn: byId('night-on'),
+    awakeOn: byId('awake-on'),
+    inertiaOn: byId('inertia-on'),
     lpOn: byId('lp-on'),
     procRaw: byId('proc-raw'),
     procStandard: byId('proc-standard'),
@@ -103,6 +118,8 @@ const sky = setupSkyView(
     panelSummary: byId('sky-panel-summary')
   },
   (observer) => {
+    skyOpen = false
+    phone.show(phone.current === 'sky' ? 'map' : phone.current)
     mapEl.hidden = false
     mapHint.hidden = false
     sidebar.setSkyMode(false)
@@ -128,7 +145,10 @@ byId('cache-clear').addEventListener('click', async () => {
 })
 byId('tab-settings').addEventListener('click', () => void showCacheSize())
 
+let skyOpen = false
 function openSky(observer: Observer, night: CalendarDay): void {
+  skyOpen = true
+  phone.show('sky')
   void showCacheSize()
   mapEl.hidden = true
   mapHint.hidden = true
@@ -150,11 +170,50 @@ const calendar = setupCalendar(
 )
 
 // Bouton sous le lieu de calcul : vue 3D depuis ce lieu, à la nuit choisie dans le calendrier.
-byId('open-sky').addEventListener('click', () =>
+const openSkyHere = () =>
   openSky({ lat: currentPlace.lat, lon: currentPlace.lon, label: currentPlace.label }, calendar.selectedNight())
+byId('open-sky').addEventListener('click', openSkyHere)
+const closeSky = () => byId('sky-back').click()
+
+// --- Téléphone : onglets Carte / Calendrier / Ciel en bas de l'écran ---
+// L'onglet Ciel ouvre la vue 3D depuis le lieu de calcul ; quitter cet onglet referme la vue.
+const phone = setupPhoneLayout(
+  {
+    root: document.documentElement,
+    tabBar: byId('phone-tabs'),
+    tabs: { map: byId('phone-tab-map'), calendar: byId('phone-tab-calendar'), sky: byId('phone-tab-sky') },
+    openSheet: byId('sky-settings'),
+    closeSheet: byId('sheet-close'),
+    sheet: document.querySelector<HTMLElement>('.panel')!,
+    sheetHandle: document.querySelector<HTMLElement>('.sheet-head')!,
+    moves: [{ node: byId('search-box'), phoneParent: byId('map-search') }]
+  },
+  (tab) => {
+    if (tab === 'sky') {
+      if (skyOpen) phone.show('sky')
+      else openSkyHere()
+      return
+    }
+    if (skyOpen) closeSky()
+    phone.show(tab)
+  }
 )
 
-// --- Carte : un clic ouvre la vue depuis ce point ---
+// Bouton retour (Android) : tiroir, puis vue 3D, puis onglet Carte ; sinon l'app se ferme.
+platform.onBack(() => {
+  if (phone.closeSheet()) return true
+  if (skyOpen) {
+    closeSky()
+    return true
+  }
+  if (phone.isPhone() && phone.current !== 'map') {
+    phone.show('map')
+    return true
+  }
+  return false
+})
+
+// --- Carte : un clic choisit le point, un double clic ouvre la vue 3D depuis ce point ---
 let hintTimer: ReturnType<typeof setTimeout> | undefined
 function flashHint(text: string, tone: 'info' | 'error'): void {
   mapHint.textContent = text
@@ -208,6 +267,44 @@ const placeMap = createMap(
   }
 )
 
+// --- Préparer le lieu de calcul pour le terrain (sans réseau sur place) ---
+const prepareButton = byId<HTMLButtonElement>('prepare-offline')
+const prepareStatus = byId('prepare-status')
+prepareButton.addEventListener('click', async () => {
+  prepareButton.disabled = true
+  delete prepareStatus.dataset.tone
+  const place = currentPlace
+  try {
+    // Réglages de la vue 3D enregistrés : rayon, bâtiments HD, arbres, relief lointain.
+    const bytes = await prepareZone(place.lat, place.lon, loadPreferences(), (text) => (prepareStatus.textContent = text))
+    prepareStatus.textContent = `Prêt pour le terrain : ${place.label} (${formatBytes(bytes)} ajoutés au cache).`
+  } catch (e) {
+    prepareStatus.textContent = `Préparation impossible : ${(e as Error).message}`
+    prepareStatus.dataset.tone = 'error'
+  } finally {
+    prepareButton.disabled = false
+  }
+})
+
+// --- Je suis ici (téléphone) : la position GPS devient le point de vue et le lieu de calcul ---
+const locateButton = byId<HTMLButtonElement>('locate')
+locateButton.hidden = !platform.canLocate
+locateButton.addEventListener('click', async () => {
+  locateButton.disabled = true
+  flashHint('Recherche de votre position…', 'info')
+  try {
+    const { lat, lon, accuracyM } = await platform.locate()
+    placeMap.showPlace({ label: 'Ma position', lat, lon, kind: 'point' })
+    lastPick = pickPoint(lat, lon)
+    const place = await lastPick
+    if (place) flashHint(`Position trouvée (à ${Math.round(accuracyM)} m près).`, 'info')
+  } catch (e) {
+    flashHint((e as Error).message, 'error')
+  } finally {
+    locateButton.disabled = false
+  }
+})
+
 // --- Recherche ---
 setupSearch(
   {
@@ -218,7 +315,8 @@ setupSearch(
     results: byId('search-results')
   },
   (place) => {
-    placeMap.showPlace(place)
+    // Le lieu de calcul d'abord : il ne dépend pas de l'affichage de la carte.
     setCurrentPlace(place)
+    placeMap.showPlace(place)
   }
 )

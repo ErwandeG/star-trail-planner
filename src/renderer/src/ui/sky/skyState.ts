@@ -30,11 +30,22 @@ export function createSkyState(prefs: ViewPreferences, starMax: number) {
     processing: prefs.processing,
     hdBuildings: prefs.hdBuildings,
     reliefOn: prefs.reliefOn,
-    reliefDistance: prefs.reliefDistanceM
+    reliefDistance: prefs.reliefDistanceM,
+    inertia: prefs.inertia,
+    keepAwake: prefs.keepAwake,
+    nightRed: prefs.nightRed
   }
 }
 
 export type SkyState = ReturnType<typeof createSkyState>
+
+/** Azimut équivalent à `target` le plus proche de `current` (±360°) : on ne fait pas un tour complet en passant par le nord. */
+export function unwrapAzimuth(target: number, current: number): number {
+  let az = target
+  while (az - current > 180) az -= 360
+  while (current - az > 180) az += 360
+  return az
+}
 
 /** Réglages à retrouver au lancement suivant. */
 export function toPreferences(s: SkyState): ViewPreferences {
@@ -52,6 +63,9 @@ export function toPreferences(s: SkyState): ViewPreferences {
     processing: s.processing,
     hdBuildings: s.hdBuildings,
     reliefOn: s.reliefOn,
-    reliefDistanceM: s.reliefDistance
+    reliefDistanceM: s.reliefDistance,
+    inertia: s.inertia,
+    keepAwake: s.keepAwake,
+    nightRed: s.nightRed
   }
 }

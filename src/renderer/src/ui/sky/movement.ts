@@ -110,5 +110,5 @@ export function setupMovement(ctx: MovementContext) {
     void loader.loadBuildings(false)
   }
 
-  return { moveTo }
+  return { moveTo, step, stopWalking }
 }

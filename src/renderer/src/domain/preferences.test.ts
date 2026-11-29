@@ -29,7 +29,10 @@ describe('préférences de la vue', () => {
       processing: 'pushed',
       hdBuildings: true,
       reliefOn: true,
-      reliefDistanceM: 15000
+      reliefDistanceM: 15000,
+      inertia: false,
+      keepAwake: false,
+      nightRed: true
     } as const
     savePreferences(prefs, store)
     expect(loadPreferences(store)).toEqual(prefs)
