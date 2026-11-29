@@ -1,4 +1,5 @@
-// Génère build/icon.png (512 × 512) : filés d'étoiles autour de la Polaire, toits de ville.
+// Génère build/icon.png (512 × 512) : filés d'étoiles autour de la Polaire, au-dessus d'une silhouette
+// de trois bâtiments (maison, église à clocher pointu, immeuble).
 // Usage : npx electron scripts/make-icon.cjs
 const { app, BrowserWindow } = require('electron')
 const fs = require('node:fs')
@@ -31,10 +32,16 @@ for (let i = 0; i < 9; i++) {
 const svg = `
 <svg xmlns="http://www.w3.org/2000/svg" width="${SIZE}" height="${SIZE}" viewBox="0 0 512 512">
   <defs>
+    <!-- Ciel plus clair vers l'horizon (fin de crépuscule) : la silhouette sombre s'y découpe. -->
     <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#0f1d3d"/>
-      <stop offset="1" stop-color="#060a16"/>
+      <stop offset="0" stop-color="#0b1530"/>
+      <stop offset="0.55" stop-color="#16285a"/>
+      <stop offset="0.78" stop-color="#2d4a82"/>
     </linearGradient>
+    <radialGradient id="horizon" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#ef9f27" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#ef9f27" stop-opacity="0"/>
+    </radialGradient>
     <linearGradient id="trail" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="#bfdbfe"/>
       <stop offset="1" stop-color="#fde68a"/>
@@ -50,10 +57,11 @@ const svg = `
     ${arcs.join('\n    ')}
     <circle cx="${cx}" cy="${cy}" r="26" fill="url(#glow)"/>
     <circle cx="${cx}" cy="${cy}" r="9" fill="#ffffff"/>
-    <path fill="#0b0f17" stroke="#1f2a3c" stroke-width="3" d="
-      M0 512 V392 H58 V360 H96 V398 H130 V338 L152 318 L174 338 V384 H206
-      V300 L218 290 V230 L226 150 L234 230 V290 L246 300 V372 H282 V346 H330 V380
-      H366 V326 L392 304 L418 326 V372 H448 V352 H512 V512 Z"/>
+    <ellipse cx="256" cy="400" rx="300" ry="90" fill="url(#horizon)"/>
+    <path fill="#03050a" stroke="#6b82b3" stroke-width="2.5" stroke-linejoin="round" d="
+      M0 512 V440 H36 V362 L92 318 L148 362 V440
+      H162 V364 L200 334 V272 L226 150 L252 272 V334 L306 364 V440
+      H352 V340 H462 V440 H512 V512 Z"/>
   </g>
 </svg>`
 

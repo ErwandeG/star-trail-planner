@@ -1,6 +1,6 @@
 /**
  * Panneau de gauche : largeur réglable à la poignée (mémorisée dans ce navigateur),
- * et, en vue 3D, deux onglets « Lieu et calendrier » / « Réglages ».
+ * et, en vue 3D, deux onglets « Lieu et calendrier » / « Réglages » et un bouton pour le replier.
  */
 const WIDTH_KEY = 'star-trail-planner.panelWidth'
 const MIN_W = 300
@@ -31,7 +31,7 @@ export function setupSidebar(el: {
 
   // Glisser la poignée : le panneau suit la souris.
   el.resizer.addEventListener('pointerdown', (e) => {
-    if (e.target === el.toggle || el.app.classList.contains('is-collapsed')) return
+    if (e.target === el.toggle || (el.app.classList.contains('sky-mode') && el.app.classList.contains('is-collapsed'))) return
     e.preventDefault()
     el.resizer.classList.add('is-dragging')
     const left = el.app.getBoundingClientRect().left
@@ -65,8 +65,11 @@ export function setupSidebar(el: {
 
   return {
     setSkyMode(sky) {
+      // Le repli du panneau n'agit qu'en vue 3D (classe sky-mode) : la carte garde son panneau.
+      el.app.classList.toggle('sky-mode', sky)
       el.tabs.hidden = !sky
       select(sky)
+      window.dispatchEvent(new Event('resize'))
     }
   }
 }

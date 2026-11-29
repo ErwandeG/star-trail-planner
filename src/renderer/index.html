@@ -271,18 +271,30 @@
 
         <section id="sky" class="sky" hidden aria-label="Vue du ciel à hauteur d’homme">
           <header class="sky-bar">
-            <button id="sky-back" class="sky-btn" type="button">← Carte</button>
             <div class="sky-title">
-              <strong id="sky-place"></strong>
+              <div class="sky-title-row">
+                <button id="sky-back" class="sky-btn sky-chip" type="button">← Carte</button>
+                <strong id="sky-place"></strong>
+              </div>
               <span id="sky-coords" class="sky-sub"></span>
               <span id="sky-terrain" class="sky-sub"></span>
               <span id="sky-panel-summary" class="sky-sub sky-summary"></span>
+              <details class="sky-keys">
+                <summary>Clavier</summary>
+                <p>Se déplacer : <kbd>↑</kbd> avancer <kbd>↓</kbd> reculer <kbd>←</kbd><kbd>→</kbd> pas de côté ·
+                <kbd>Espace</kbd> monter <kbd>Ctrl</kbd> gauche descendre ·
+                <kbd>Maj</kbd> maintenue : trois fois plus vite ·
+                <kbd>A</kbd><kbd>E</kbd> tonneau · molette : focale.</p>
+              </details>
             </div>
-            <button id="sky-export" class="sky-btn" type="button" title="Enregistrer l’image du cadre avec le lieu, l’heure et les réglages"><span class="label-long">Exporter l’image</span><span class="label-short">Image</span></button>
-            <button id="sky-moon" class="sky-btn" type="button" aria-label="Viser la Lune"><span class="label-long">Viser la Lune</span><span class="label-short">Lune</span></button>
-            <button id="sky-pole" class="sky-btn sky-btn-accent" type="button" aria-label="Viser le pôle"><span class="label-long">Viser le pôle</span><span class="label-short">Pôle</span></button>
-            <button id="sky-aim" class="sky-btn phone-only" type="button" aria-pressed="false" title="La vue suit le téléphone : visez à travers l’objectif arrière"><span class="label-long">Viser avec le téléphone</span><span class="label-short">Viser</span></button>
-            <button id="sky-settings" class="sky-btn phone-only" type="button" aria-expanded="false">Réglages</button>
+            <!-- Boutons ronds à icône, flottants à droite de la vue (libellés lus par les lecteurs d'écran). -->
+            <div class="sky-actions">
+              <button id="sky-pole" class="sky-btn sky-round" type="button" aria-label="Viser le pôle" title="Viser le pôle"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/><circle cx="12" cy="12" r="1.5"/></svg></button>
+              <button id="sky-moon" class="sky-btn sky-round" type="button" aria-label="Viser la Lune" title="Viser la Lune"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg></button>
+              <button id="sky-aim" class="sky-btn sky-round phone-only" type="button" aria-pressed="false" aria-label="Viser avec le téléphone" title="La vue suit le téléphone : visez à travers l’objectif arrière"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/></svg></button>
+              <button id="sky-export" class="sky-btn sky-round" type="button" aria-label="Exporter l’image" title="Enregistrer l’image du cadre avec le lieu, l’heure et les réglages"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 19h14"/></svg></button>
+            </div>
+            <button id="sky-settings" class="sky-btn sky-pill phone-only" type="button" aria-expanded="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Réglages</button>
           </header>
 
           <div id="sky-stage" class="sky-stage">
@@ -304,13 +316,6 @@
           </div>
 
           <div id="sky-warnings" class="sky-warnings" role="status"></div>
-          <p class="sky-keys">
-            Se déplacer : <kbd>↑</kbd> avancer <kbd>↓</kbd> reculer <kbd>←</kbd><kbd>→</kbd> pas de côté ·
-            <kbd>Espace</kbd> monter <kbd>Ctrl</kbd> gauche descendre ·
-            <kbd>Maj</kbd> maintenue : trois fois plus vite ·
-            <kbd>A</kbd><kbd>E</kbd> tonneau · molette : focale.
-          </p>
-
         </section>
       </main>
 
