@@ -78,6 +78,8 @@ interface SkyElements {
   stage: HTMLElement
   frame: HTMLElement
   canvas: HTMLCanvasElement
+  /** Cadre de la photo dessiné par-dessus la vue, quand elle occupe toute la zone (téléphone). */
+  frameMark: HTMLElement
   hud: HTMLElement
   warnings: HTMLElement
   focal: HTMLInputElement
@@ -303,23 +305,52 @@ export function setupSkyView(el: SkyElements, onClose: (observer: Observer) => v
   }
 
   // --- Cadre : le canevas a exactement le rapport du capteur, centré dans la zone ---
+  // Sur téléphone (variable CSS --frame-fill), la vue occupe toute la zone et le cadre de la photo est
+  // dessiné par-dessus : la scène est alors rendue avec un champ élargi d'autant.
+  /** Hauteur du canevas / hauteur du cadre de la photo (1 quand le canevas est le cadre). */
+  let renderScale = 1
+  let renderAspect = 1.5
   function layout(): void {
     const { width: fw, height: fh } = frame()
     const aspect = fw / fh
     const box = el.stage.getBoundingClientRect()
-    const maxW = Math.max(100, box.width - 24)
-    const maxH = Math.max(100, box.height - 24)
+    const fill = getComputedStyle(el.stage).getPropertyValue('--frame-fill').trim() === '1'
+    const margin = fill ? 16 : 24
+    const maxW = Math.max(100, box.width - margin)
+    const maxH = Math.max(100, box.height - margin)
     let w = maxW
     let h = w / aspect
     if (h > maxH) {
       h = maxH
       w = h * aspect
     }
-    el.frame.style.width = `${Math.floor(w)}px`
-    el.frame.style.height = `${Math.floor(h)}px`
-    scene.setSize(Math.floor(w), Math.floor(h))
+    if (fill) {
+      const W = Math.max(100, Math.floor(box.width))
+      const H = Math.max(100, Math.floor(box.height))
+      el.frame.style.width = `${W}px`
+      el.frame.style.height = `${H}px`
+      el.frameMark.style.width = `${Math.floor(w)}px`
+      el.frameMark.style.height = `${Math.floor(h)}px`
+      el.frameMark.hidden = false
+      renderScale = H / Math.floor(h)
+      renderAspect = W / H
+      scene.setSize(W, H)
+    } else {
+      el.frame.style.width = `${Math.floor(w)}px`
+      el.frame.style.height = `${Math.floor(h)}px`
+      el.frameMark.hidden = true
+      renderScale = 1
+      renderAspect = aspect
+      scene.setSize(Math.floor(w), Math.floor(h))
+    }
     draw()
   }
+  /** Champ vertical rendu à l'écran (degrés) : celui de la photo, élargi si la vue déborde du cadre. */
+  const viewFovV = () =>
+    renderScale === 1 ? fov().v : (2 * Math.atan(Math.tan((fov().v * Math.PI) / 360) * renderScale) * 180) / Math.PI
+  window.addEventListener('resize', () => {
+    if (!el.root.hidden) layout()
+  })
 
   let pending = false
   function draw(): void {
@@ -327,8 +358,7 @@ export function setupSkyView(el: SkyElements, onClose: (observer: Observer) => v
     pending = true
     requestAnimationFrame(() => {
       pending = false
-      const { width: fw, height: fh } = frame()
-      scene.setView(state.azimuth, state.altitude, fov().v, fw / fh, state.roll)
+      scene.setView(state.azimuth, state.altitude, viewFovV(), renderAspect, state.roll)
       scene.render()
       renderHud()
       // La mini-carte suit sans être redessinée à chaque image.
@@ -610,7 +640,9 @@ export function setupSkyView(el: SkyElements, onClose: (observer: Observer) => v
     const ratio = window.devicePixelRatio
     scene.renderer.setPixelRatio(1)
     scene.setSize(w, h)
-    scene.setPointScale(w / Math.max(1, el.canvas.clientWidth))
+    // Étoiles à la même taille relative qu'à l'écran, par rapport au cadre de la photo.
+    const shownWidth = renderScale === 1 ? el.canvas.clientWidth : el.frameMark.clientWidth
+    scene.setPointScale(w / Math.max(1, shownWidth))
     scene.setView(state.azimuth, state.altitude, fov().v, aspect, state.roll)
     scene.render()
     const capture = composeCapture(el.canvas, captureInfo(state, fov(), moonInfo))
@@ -665,7 +697,7 @@ export function setupSkyView(el: SkyElements, onClose: (observer: Observer) => v
       lookFrom = { az: state.azimuth, alt: state.altitude }
     },
     look: (dx, dy) => {
-      const degPerPx = fov().v / el.canvas.clientHeight
+      const degPerPx = viewFovV() / el.canvas.clientHeight
       state.azimuth = lookFrom.az - dx * degPerPx
       state.altitude = Math.max(-30, Math.min(90, lookFrom.alt + dy * degPerPx))
       draw()

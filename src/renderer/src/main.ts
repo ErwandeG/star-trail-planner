@@ -69,6 +69,7 @@ const sky = setupSkyView(
     stage: byId('sky-stage'),
     frame: byId('sky-frame'),
     canvas: byId('sky-canvas'),
+    frameMark: byId('sky-frame-mark'),
     hud: byId('sky-hud'),
     warnings: byId('sky-warnings'),
     focal: byId('focal'),

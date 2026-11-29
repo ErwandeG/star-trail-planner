@@ -1800,3 +1800,23 @@ html.phone .map-search .results {
 html.phone .map .leaflet-top {
   top: 60px;
 }
+
+/* Téléphone : la vue 3D occupe toute la zone, le cadre de la photo est dessiné par-dessus
+   (l'extérieur assombri). Lu par la vue 3D (skyView.layout). */
+html.phone .sky-stage {
+  --frame-fill: 1;
+}
+
+html.phone .sky-frame {
+  outline: none;
+}
+
+.sky-frame-mark {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  outline: 1px solid rgb(255 255 255 / 0.55);
+  box-shadow: 0 0 0 100vmax rgb(0 0 0 / 0.45);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
