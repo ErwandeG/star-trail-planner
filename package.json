@@ -69,7 +69,7 @@
   "devDependencies": {
     "@capacitor/android": "8.6.2",
     "@capacitor/app": "8.1.2",
-    "@capacitor/cli": "8.6.2",
+    "@capacitor/cli": "8.6.3",
     "@capacitor/core": "8.6.2",
     "@capacitor/filesystem": "8.1.5",
     "@capacitor/geolocation": "8.2.4",
