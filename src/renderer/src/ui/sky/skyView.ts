@@ -26,6 +26,7 @@ import {
 } from '../../domain/preferences'
 import { loadPreferences, savePreferences } from '../../services/storage'
 import { EXPORT_LONG_SIDE_PX, composeCapture, saveCapture } from './exportImage'
+import { setupGestures } from './gestures'
 import { createMiniMap } from './miniMap'
 import { SkyScene } from './scene'
 import { createSceneLoader } from './sceneLoader'
@@ -649,27 +650,54 @@ export function setupSkyView(el: SkyElements, onClose: (observer: Observer) => v
     el.back.click()
   })
 
-  // Glisser pour tourner : on « attrape » le ciel.
-  let drag: { x: number; y: number; az: number; alt: number } | null = null
+  // Gestes sur la vue : glisser pour tourner (on « attrape » le ciel) ; à deux doigts, pincer pour la
+  // focale, tourner pour le tonneau, glisser pour marcher ; double toucher pour viser le pôle.
   el.canvas.tabIndex = 0
-  el.canvas.addEventListener('pointerdown', (e) => {
-    // Le focus quitte les curseurs : les flèches du clavier servent alors à marcher.
-    el.canvas.focus()
-    drag = { x: e.clientX, y: e.clientY, az: state.azimuth, alt: state.altitude }
-    el.canvas.setPointerCapture(e.pointerId)
+  // Le focus quitte les curseurs : les flèches du clavier servent alors à marcher.
+  el.canvas.addEventListener('pointerdown', () => el.canvas.focus())
+  let lookFrom = { az: 0, alt: 0 }
+  let focalFrom = state.focalMm
+  let rollFrom = state.roll
+  /** Marche à deux doigts : mètres par pixel de glissement. */
+  const PAN_M_PER_PX = 0.05
+  setupGestures(el.canvas, {
+    lookStart: () => {
+      lookFrom = { az: state.azimuth, alt: state.altitude }
+    },
+    look: (dx, dy) => {
+      const degPerPx = fov().v / el.canvas.clientHeight
+      state.azimuth = lookFrom.az - dx * degPerPx
+      state.altitude = Math.max(-30, Math.min(90, lookFrom.alt + dy * degPerPx))
+      draw()
+    },
+    pinchStart: () => {
+      focalFrom = state.focalMm
+    },
+    pinch: (scale) => {
+      // Écarter les doigts rapproche (focale plus longue), comme un zoom.
+      const focal = Math.round(Math.min(FOCAL_MAX_MM, Math.max(FOCAL_MIN_MM, focalFrom * scale)))
+      if (focal === state.focalMm) return
+      state.focalMm = focal
+      syncInputs()
+      scheduleSky()
+      rememberSettings()
+      draw()
+    },
+    rotateStart: () => {
+      rollFrom = state.roll
+    },
+    rotate: (deg) => {
+      // L'image tourne avec les doigts, par degré entier (tonneau positif = image tournée dans le sens
+      // horaire, comme un angle positif des doigts à l'écran).
+      setRoll(Math.round(rollFrom + deg))
+      syncInputs()
+      renderHud()
+    },
+    // Doigts vers le haut : avancer ; vers la droite : pas de côté à droite.
+    pan: (dx, dy) => walkStep(-dy * PAN_M_PER_PX, dx * PAN_M_PER_PX),
+    panEnd: () => stopWalking(),
+    doubleTap: () => aimAtPole()
   })
-  el.canvas.addEventListener('pointermove', (e) => {
-    if (!drag) return
-    const degPerPx = fov().v / el.canvas.clientHeight
-    state.azimuth = drag.az - (e.clientX - drag.x) * degPerPx
-    state.altitude = Math.max(-30, Math.min(90, drag.alt + (e.clientY - drag.y) * degPerPx))
-    draw()
-  })
-  const endDrag = () => {
-    drag = null
-  }
-  el.canvas.addEventListener('pointerup', endDrag)
-  el.canvas.addEventListener('pointercancel', endDrag)
 
   new ResizeObserver(() => {
     if (!el.root.hidden) layout()
@@ -698,7 +726,7 @@ export function setupSkyView(el: SkyElements, onClose: (observer: Observer) => v
   const { placeEye, loadBuildings, loadRelief, scheduleRelief } = loader
 
   // --- Déplacement : marche et hauteur au clavier, saut vers un point de la mini-carte ---
-  const { moveTo } = setupMovement({
+  const { moveTo, step: walkStep, stopWalking } = setupMovement({
     state,
     loader,
     isActive: () => !el.root.hidden,

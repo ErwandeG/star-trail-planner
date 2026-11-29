@@ -29,6 +29,9 @@ export function setupPhoneLayout(
     tabs: Record<PhoneTab, HTMLButtonElement>
     openSheet: HTMLButtonElement
     closeSheet: HTMLButtonElement
+    /** Le tiroir (panneau des réglages) et sa poignée, qu'on fait glisser vers le bas pour le ranger. */
+    sheet: HTMLElement
+    sheetHandle: HTMLElement
   },
   /** Toucher un onglet : à l'appelant d'ouvrir ou de fermer la vue 3D, puis d'appeler show. */
   onSelect: (tab: PhoneTab) => void
@@ -65,6 +68,36 @@ export function setupPhoneLayout(
   }
   el.openSheet.addEventListener('click', () => setSheet(!el.root.classList.contains('sheet-open')))
   el.closeSheet.addEventListener('click', () => setSheet(false))
+
+  // Glisser la poignée vers le bas : le tiroir suit le doigt ; au-delà de 70 px (ou d'un geste vif),
+  // il se range, sinon il revient.
+  let drag: { id: number; y0: number; t0: number; dy: number } | null = null
+  el.sheetHandle.addEventListener('pointerdown', (e) => {
+    if (e.target === el.closeSheet || !el.root.classList.contains('sheet-open')) return
+    drag = { id: e.pointerId, y0: e.clientY, t0: performance.now(), dy: 0 }
+    el.sheetHandle.setPointerCapture(e.pointerId)
+    el.sheet.classList.add('is-dragging')
+  })
+  el.sheetHandle.addEventListener('pointermove', (e) => {
+    if (!drag || e.pointerId !== drag.id) return
+    drag.dy = Math.max(0, e.clientY - drag.y0)
+    el.sheet.style.transform = `translateY(${drag.dy}px)`
+  })
+  const endDrag = (e: PointerEvent) => {
+    if (!drag || e.pointerId !== drag.id) return
+    const speed = drag.dy / Math.max(1, performance.now() - drag.t0) // px/ms
+    el.sheet.classList.remove('is-dragging')
+    if (drag.dy > 70 || (drag.dy > 20 && speed > 0.5)) {
+      // Rangé depuis la position du doigt (et non depuis le haut) : on retire le décalage une image après.
+      setSheet(false)
+      requestAnimationFrame(() => (el.sheet.style.transform = ''))
+    } else {
+      el.sheet.style.transform = ''
+    }
+    drag = null
+  }
+  el.sheetHandle.addEventListener('pointerup', endDrag)
+  el.sheetHandle.addEventListener('pointercancel', endDrag)
   media.addEventListener('change', apply)
 
   show('map')

@@ -178,7 +178,9 @@ const phone = setupPhoneLayout(
     tabBar: byId('phone-tabs'),
     tabs: { map: byId('phone-tab-map'), calendar: byId('phone-tab-calendar'), sky: byId('phone-tab-sky') },
     openSheet: byId('sky-settings'),
-    closeSheet: byId('sheet-close')
+    closeSheet: byId('sheet-close'),
+    sheet: document.querySelector<HTMLElement>('.panel')!,
+    sheetHandle: document.querySelector<HTMLElement>('.sheet-head')!
   },
   (tab) => {
     if (tab === 'sky') {

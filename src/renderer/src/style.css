@@ -1522,8 +1522,8 @@ html.phone[data-tab='sky'] .app > .panel {
   left: 0;
   z-index: 1000;
   display: flex;
-  /* La vue 3D reste visible au-dessus : on voit l'effet des réglages. */
-  max-height: 60dvh;
+  /* Hauteur fixe : la vue 3D occupe exactement le reste, au-dessus. */
+  height: 60dvh;
   padding: 0 14px 16px;
   color: #e6e9ed;
   background: #0b1120;
@@ -1543,11 +1543,30 @@ html.phone.sheet-open[data-tab='sky'] .app > .panel {
   visibility: visible;
 }
 
+/* Tiroir ouvert : la vue 3D remonte dans la partie haute de l'écran, au-dessus du tiroir, pour voir
+   l'effet des réglages. */
+html.phone.sheet-open[data-tab='sky'] .app > .main {
+  align-self: start;
+  height: 40dvh;
+}
+
+html.phone.sheet-open[data-tab='sky'] .minimap,
+html.phone.sheet-open[data-tab='sky'] .sky-warnings {
+  display: none;
+}
+
+/* Glissement du tiroir au doigt : il suit sans animation, puis se range ou revient. */
+html.phone .app > .panel.is-dragging {
+  transition: none;
+}
+
 html.phone:not([data-tab='sky']) .sheet-head {
   display: none !important;
 }
 
 .sheet-head {
+  touch-action: none;
+  cursor: grab;
   position: sticky;
   top: 0;
   z-index: 2;
@@ -1635,17 +1654,42 @@ html.phone .sky-keys {
   display: none;
 }
 
+/* Barre du haut compacte : le lieu sur une ligne, boutons courts sur la même ligne. */
+html:not(.phone) .label-short,
+html.phone .label-long {
+  display: none;
+}
+
 html.phone .sky-bar {
+  flex-wrap: nowrap;
   gap: 6px;
-  padding: 8px 10px;
+  padding: 6px 8px;
 }
 
 html.phone .sky-title {
-  flex-basis: 100%;
+  flex: 1 1 0;
+}
+
+html.phone .sky-title strong {
+  font-size: 14px;
+}
+
+html.phone #sky-terrain {
+  overflow: hidden;
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+html.phone .sky-summary {
+  display: none !important;
 }
 
 html.phone .sky-bar .sky-btn {
-  flex: 1 1 auto;
+  flex: none;
+  min-height: 38px;
+  padding: 4px 10px;
+  font-size: 14px;
 }
 
 html.phone .sky-stage {
