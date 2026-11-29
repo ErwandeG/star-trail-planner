@@ -1750,3 +1750,53 @@ html.phone .help {
 html.phone .group legend {
   font-size: 12px;
 }
+
+/* Recherche : un bloc dans le panneau (ordinateur) ; en haut de la carte sur téléphone. */
+.search-box {
+  display: flex;
+  flex-direction: column;
+  /* Même espacement que dans le panneau : rien ne change sur ordinateur. */
+  gap: 16px;
+}
+
+html.phone .search-box {
+  gap: 6px;
+}
+
+html.phone .map-search {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  left: 8px;
+  /* Au-dessus des boutons de Leaflet (z-index 1000), sous le tiroir et les onglets. */
+  z-index: 1001;
+}
+
+html.phone .map[hidden] ~ .map-search {
+  display: none;
+}
+
+html.phone .map-search .search-label {
+  display: none;
+}
+
+html.phone .map-search .search-input {
+  background: var(--panel);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.2);
+}
+
+html.phone .map-search .message,
+html.phone .map-search .results {
+  background: var(--panel);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.2);
+}
+
+html.phone .map-search .results {
+  max-height: 50dvh;
+  overflow-y: auto;
+}
+
+/* Les boutons de la carte (zoom, pollution lumineuse) passent sous la barre de recherche. */
+html.phone .map .leaflet-top {
+  top: 60px;
+}

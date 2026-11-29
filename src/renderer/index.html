@@ -28,6 +28,8 @@
 
         <div id="pane-place" class="pane" role="tabpanel">
 
+        <!-- Recherche d'adresse : dans le panneau sur ordinateur, en haut de la carte sur téléphone. -->
+        <div id="search-box" class="search-box">
         <form class="search" id="search-form" autocomplete="off">
           <label class="search-label" for="search-input">Adresse ou ville</label>
           <div class="search-row">
@@ -44,6 +46,7 @@
 
         <p id="search-message" class="message" role="status" hidden></p>
         <ul id="search-results" class="results" hidden></ul>
+        </div>
 
         <section class="current" aria-labelledby="current-title">
           <h2 id="current-title" class="section-title">Lieu de calcul</h2>
@@ -236,6 +239,7 @@
 
       <main class="main">
         <div id="map" class="map" aria-label="Carte"></div>
+        <div id="map-search" class="map-search phone-only"></div>
         <p id="map-hint" class="map-hint">Cliquez pour choisir le point · double-cliquez pour voir le ciel en 3D.</p>
 
         <section id="sky" class="sky" hidden aria-label="Vue du ciel à hauteur d’homme">
@@ -284,7 +288,7 @@
       <!-- Téléphone : onglets en bas de l'écran (masqués sur ordinateur). -->
       <nav id="phone-tabs" class="phone-tabs" role="tablist" aria-label="Sections" hidden>
         <button id="phone-tab-map" type="button" role="tab" aria-selected="true"><span aria-hidden="true">🗺️</span>Carte</button>
-        <button id="phone-tab-calendar" type="button" role="tab" aria-selected="false"><span aria-hidden="true">📅</span>Calendrier</button>
+        <button id="phone-tab-calendar" type="button" role="tab" aria-selected="false"><span aria-hidden="true">📅</span>Calendrier et météo</button>
         <button id="phone-tab-sky" type="button" role="tab" aria-selected="false"><span aria-hidden="true">✨</span>Ciel</button>
       </nav>
     </div>

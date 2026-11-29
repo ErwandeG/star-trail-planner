@@ -32,6 +32,8 @@ export function setupPhoneLayout(
     /** Le tiroir (panneau des réglages) et sa poignée, qu'on fait glisser vers le bas pour le ranger. */
     sheet: HTMLElement
     sheetHandle: HTMLElement
+    /** Éléments déplacés sur téléphone (par exemple la recherche, en haut de la carte), et remis en place sinon. */
+    moves?: { node: HTMLElement; phoneParent: HTMLElement }[]
   },
   /** Toucher un onglet : à l'appelant d'ouvrir ou de fermer la vue 3D, puis d'appeler show. */
   onSelect: (tab: PhoneTab) => void
@@ -44,9 +46,14 @@ export function setupPhoneLayout(
     el.openSheet.setAttribute('aria-expanded', String(open))
   }
 
+  const homes = (el.moves ?? []).map((m) => ({ ...m, parent: m.node.parentElement!, next: m.node.nextSibling }))
   const apply = () => {
     const phone = media.matches
     el.root.classList.toggle('phone', phone)
+    for (const m of homes) {
+      if (phone) m.phoneParent.append(m.node)
+      else m.parent.insertBefore(m.node, m.next)
+    }
     el.tabBar.hidden = !phone
     if (!phone) setSheet(false)
     // La carte (Leaflet) et la vue 3D se recalent sur le redimensionnement.
@@ -75,7 +82,11 @@ export function setupPhoneLayout(
   el.sheetHandle.addEventListener('pointerdown', (e) => {
     if (e.target === el.closeSheet || !el.root.classList.contains('sheet-open')) return
     drag = { id: e.pointerId, y0: e.clientY, t0: performance.now(), dy: 0 }
-    el.sheetHandle.setPointerCapture(e.pointerId)
+    try {
+      el.sheetHandle.setPointerCapture(e.pointerId)
+    } catch {
+      // Pointeur déjà relâché : sans importance.
+    }
     el.sheet.classList.add('is-dragging')
   })
   el.sheetHandle.addEventListener('pointermove', (e) => {

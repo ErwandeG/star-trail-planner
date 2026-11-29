@@ -102,7 +102,11 @@ export function createMap(
     showPlace(place) {
       marker.setLatLng([place.lat, place.lon])
       marker.setTooltipContent(place.label)
-      map.flyTo([place.lat, place.lon], zoomFor(place.kind), { duration: 0.8 })
+      // Carte cachée (téléphone, autre onglet) : pas d'animation, elle échouerait sur une carte sans
+      // taille ; la carte se recale quand elle réapparaît.
+      const size = map.getSize()
+      if (size.x === 0 || size.y === 0) map.setView([place.lat, place.lon], zoomFor(place.kind), { animate: false })
+      else map.flyTo([place.lat, place.lon], zoomFor(place.kind), { duration: 0.8 })
     },
     setPoint(place) {
       marker.setLatLng([place.lat, place.lon])

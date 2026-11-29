@@ -180,7 +180,8 @@ const phone = setupPhoneLayout(
     openSheet: byId('sky-settings'),
     closeSheet: byId('sheet-close'),
     sheet: document.querySelector<HTMLElement>('.panel')!,
-    sheetHandle: document.querySelector<HTMLElement>('.sheet-head')!
+    sheetHandle: document.querySelector<HTMLElement>('.sheet-head')!,
+    moves: [{ node: byId('search-box'), phoneParent: byId('map-search') }]
   },
   (tab) => {
     if (tab === 'sky') {
@@ -271,7 +272,8 @@ setupSearch(
     results: byId('search-results')
   },
   (place) => {
-    placeMap.showPlace(place)
+    // Le lieu de calcul d'abord : il ne dépend pas de l'affichage de la carte.
     setCurrentPlace(place)
+    placeMap.showPlace(place)
   }
 )
