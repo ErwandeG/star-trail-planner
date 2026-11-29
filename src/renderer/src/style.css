@@ -1124,15 +1124,36 @@ body {
   font-size: 13px;
 }
 
-/* Frise des nuages de la nuit : une barre par heure, haute et claire si couvert */
+/* Couverture nuageuse de la nuit : une barre par heure sur une échelle de 0 à 100 % */
 .wx-strip-box {
+  --axis: 34px;
   margin-top: 8px;
 }
 
 .wx-strip-title {
-  margin: 0 0 4px;
+  margin: 0 0 6px;
   font-size: 11px;
   color: var(--muted);
+}
+
+.wx-chart {
+  display: grid;
+  grid-template-columns: var(--axis) 1fr;
+  height: 52px;
+}
+
+.wx-axis {
+  position: relative;
+}
+
+.wx-axis-label {
+  position: absolute;
+  right: 6px;
+  font-size: 10px;
+  line-height: 1;
+  color: var(--muted);
+  white-space: nowrap;
+  transform: translateY(50%);
 }
 
 .wx-strip,
@@ -1142,11 +1163,25 @@ body {
 }
 
 .wx-strip {
+  position: relative;
   align-items: flex-end;
-  height: 32px;
-  padding: 2px;
+  padding: 0 2px;
   background: var(--night);
-  border-radius: 4px;
+}
+
+/* Traits repères à 0, 50 et 100 %, par-dessus les barres */
+.wx-grid {
+  position: absolute;
+  right: 0;
+  left: 0;
+  z-index: 1;
+  height: 1px;
+  background: rgb(148 163 184 / 0.55);
+  pointer-events: none;
+}
+
+.wx-grid:first-child {
+  transform: translateY(1px);
 }
 
 .wx-hour {
@@ -1163,7 +1198,7 @@ body {
 }
 
 .wx-ticks {
-  padding: 0 2px;
+  padding: 2px 2px 0 calc(var(--axis) + 2px);
 }
 
 .wx-tick {
