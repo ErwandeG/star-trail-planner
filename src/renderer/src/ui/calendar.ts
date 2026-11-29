@@ -95,20 +95,28 @@ function nightIndex(day: CalendarDay, today: CalendarDay): number {
   return Math.round((Date.UTC(day.year, day.month - 1, day.day) - Date.UTC(today.year, today.month - 1, today.day)) / 86_400_000)
 }
 
-/** Frise de la nuit : une tranche par heure, d'autant plus claire que le ciel est couvert. */
+/**
+ * Frise des nuages heure par heure sur la nuit : une barre par heure, d'autant plus haute et plus
+ * claire que le ciel est couvert ; heures repères dessous.
+ */
 function cloudStrip(w: NightWeather): HTMLElement {
-  const strip = el('div', 'wx-strip')
-  for (const h of w.hours) {
-    const cell = el('span', 'wx-hour')
-    cell.style.setProperty('--c', String(h.cloud / 100))
-    cell.title = `${formatParisTime(new Date(h.time))} : nuages ${Math.round(h.cloud)} %`
-    strip.append(cell)
-  }
-  const labels = el('div', 'wx-strip-ends')
-  labels.append(el('span', undefined, formatParisTime(new Date(w.hours[0].time))))
-  labels.append(el('span', undefined, formatParisTime(new Date(w.hours[w.hours.length - 1].time))))
   const box = el('div', 'wx-strip-box')
-  box.append(strip, labels)
+  box.append(el('p', 'wx-strip-title', 'Nuages heure par heure (barre haute = ciel couvert, vide = dégagé)'))
+  const strip = el('div', 'wx-strip')
+  const ticks = el('div', 'wx-ticks')
+  w.hours.forEach((h, i) => {
+    const col = el('span', 'wx-hour')
+    const bar = el('span', 'wx-bar')
+    bar.style.height = `${Math.max(4, h.cloud)}%`
+    bar.style.setProperty('--c', String(h.cloud / 100))
+    col.append(bar)
+    const hour = formatParisTime(new Date(h.time))
+    col.title = `${hour} : nuages ${Math.round(h.cloud)} %`
+    strip.append(col)
+    // Une heure sur deux, en heures rondes : « 20h », « 22h »…
+    ticks.append(el('span', 'wx-tick', i % 2 === 0 ? `${Number(hour.slice(0, 2))}h` : ''))
+  })
+  box.append(strip, ticks)
   return box
 }
 

@@ -1124,32 +1124,54 @@ body {
   font-size: 13px;
 }
 
-/* Frise de la nuit : une tranche par heure, sombre si dégagé, claire si couvert */
+/* Frise des nuages de la nuit : une barre par heure, haute et claire si couvert */
 .wx-strip-box {
-  margin-top: 6px;
+  margin-top: 8px;
+}
+
+.wx-strip-title {
+  margin: 0 0 4px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.wx-strip,
+.wx-ticks {
+  display: flex;
+  gap: 2px;
 }
 
 .wx-strip {
-  display: flex;
-  height: 10px;
-  overflow: hidden;
-  border-radius: 3px;
+  align-items: flex-end;
+  height: 32px;
+  padding: 2px;
+  background: var(--night);
+  border-radius: 4px;
 }
 
 .wx-hour {
-  flex: 1;
-  background: color-mix(in srgb, #cbd5e1 calc(var(--c) * 100%), var(--night));
-}
-
-.wx-hour + .wx-hour {
-  border-left: 1px solid rgb(0 0 0 / 0.15);
-}
-
-.wx-strip-ends {
   display: flex;
-  justify-content: space-between;
+  flex: 1;
+  align-items: flex-end;
+  height: 100%;
+}
+
+.wx-bar {
+  width: 100%;
+  background: color-mix(in srgb, #e2e8f0 calc(30% + var(--c) * 70%), #475569);
+  border-radius: 2px 2px 0 0;
+}
+
+.wx-ticks {
+  padding: 0 2px;
+}
+
+.wx-tick {
+  flex: 1;
+  overflow: visible;
   font-size: 10px;
   color: var(--muted);
+  white-space: nowrap;
 }
 
 /* Interrupteur façon Android : piste arrondie, pastille qui glisse ; bleu quand activé. */
