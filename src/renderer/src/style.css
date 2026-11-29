@@ -52,7 +52,7 @@ body {
   height: 100vh;
 }
 
-.app.is-collapsed {
+.app.sky-mode.is-collapsed {
   grid-template-columns: 0 6px minmax(0, 1fr);
 }
 
@@ -69,7 +69,7 @@ body {
   grid-column: 3;
 }
 
-.app.is-collapsed .panel {
+.app.sky-mode.is-collapsed .panel {
   display: none;
 }
 
@@ -85,8 +85,13 @@ body {
   background: var(--accent);
 }
 
-.app.is-collapsed .panel-resizer {
+.app.sky-mode.is-collapsed .panel-resizer {
   cursor: default;
+}
+
+/* Repli du panneau : seulement en vue 3D (la carte garde toujours son panneau). */
+.app:not(.sky-mode) .panel-toggle {
+  display: none;
 }
 
 .panel-toggle {
@@ -167,7 +172,7 @@ body {
   display: none;
 }
 
-.app.is-collapsed .sky-summary {
+.app.sky-mode.is-collapsed .sky-summary {
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1648,7 +1653,8 @@ html.phone body {
   font-size: 15px;
 }
 
-html.phone .app {
+html.phone .app,
+html.phone .app.sky-mode.is-collapsed {
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr) auto;
   height: 100dvh;
