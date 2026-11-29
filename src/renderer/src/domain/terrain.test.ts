@@ -99,14 +99,13 @@ describe('surface 3D', () => {
     // alors qu'en Lambert 93 il est décalé de ~3,4° vers l'ouest du quadrillage.
     const north = toLambert93(LAT + 0.00015, LON)
     expect(north.x - obs.x).toBeLessThan(-0.9) // décalage visible en Lambert
-    const mns = grid(minX, maxY, n, n, () => 140)
+    // Sol légèrement bosselé : il garde tous ses sommets (pas de fusion en grands blocs).
+    const mns = grid(minX, maxY, n, n, (x, y) => 140 + 0.3 * Math.sin(x * 7) * Math.cos(y * 5))
     const t = buildTerrain(obs, mns, mnt, [], 60)
-    // Sommet de grille le plus proche de ce point.
-    const c = Math.round((north.x - minX) / 0.5 - 0.5)
-    const r = Math.round((maxY - north.y) / 0.5 - 0.5)
-    const i = r * n + c
-    expect(Math.abs(t.positions[i * 3])).toBeLessThan(0.5)
-    expect(Math.abs(-t.positions[i * 3 + 2] - 16.7)).toBeLessThan(0.5)
+    // Un sommet de la grille tombe à moins d'une demi-diagonale de cellule de ce point, plein nord.
+    let best = Infinity
+    for (let i = 0; i < t.kinds.length; i++) best = Math.min(best, Math.hypot(t.positions[i * 3], -t.positions[i * 3 + 2] - 16.7))
+    expect(best).toBeLessThan(0.5)
   })
 })
 
@@ -193,30 +192,46 @@ describe('sol simplifié sans fissure', () => {
     // Sol plat, sauf une butte irrégulière : mélange de grands blocs et de cellules au pas fin.
     for (let r = 0; r < cols; r++)
       for (let c = 0; c < cols; c++) values[r * cols + c] = 150 + (r > 20 && r < 30 && c > 25 && c < 40 ? 0.3 * Math.sin(r * c) : 0)
-    const grid = { minX: 1000, maxY: 2064, res: 1, cols, rows: cols, values }
-    const mesh = buildTerrain({ x: 1032, y: 2032, lat: 46.5, lon: 3 }, grid, grid, [], 30)
-    const n = cols * cols
+    // Vraies coordonnées Lambert (Strasbourg) : le repère local y est à l'échelle 1.
+    const grid = { minX: 1_050_000, maxY: 6_840_064, res: 1, cols, rows: cols, values }
+    const { fromLambert93 } = await import('./geo/lambert93')
+    const g0 = fromLambert93(1_050_032, 6_840_032)
+    const mesh = buildTerrain({ x: 1_050_032, y: 6_840_032, lat: g0.lat, lon: g0.lon }, grid, grid, [], 30)
+    // Arêtes utilisées par un seul triangle : seulement le pourtour de la grille (4 × 63 m).
+    // Une fissure ou une jonction en T en ajouterait à l'intérieur.
     const uses = new Map<string, number>()
-    for (let t = 0; t < mesh.indices.length; t += 3) {
-      const v = [mesh.indices[t], mesh.indices[t + 1], mesh.indices[t + 2]]
-      if (v.some((i) => i >= n)) continue
+    for (let t = 0; t < mesh.indices.length; t += 3)
       for (let e = 0; e < 3; e++) {
-        const a = Math.min(v[e], v[(e + 1) % 3])
-        const b = Math.max(v[e], v[(e + 1) % 3])
+        const a = Math.min(mesh.indices[t + e], mesh.indices[t + ((e + 1) % 3)])
+        const b = Math.max(mesh.indices[t + e], mesh.indices[t + ((e + 1) % 3)])
         uses.set(`${a}-${b}`, (uses.get(`${a}-${b}`) ?? 0) + 1)
       }
-    }
-    const onBorder = (i: number) => {
-      const r = Math.floor(i / cols)
-      const c = i % cols
-      return r === 0 || c === 0 || r === cols - 1 || c === cols - 1
-    }
-    const orphans = [...uses].filter(([k, count]) => {
+    const p = mesh.positions
+    let border = 0
+    for (const [k, count] of uses) {
+      if (count !== 1) continue
       const [a, b] = k.split('-').map(Number)
-      return count === 1 && !(onBorder(a) && onBorder(b))
-    })
-    expect(orphans).toEqual([])
+      border += Math.hypot(p[a * 3] - p[b * 3], p[a * 3 + 1] - p[b * 3 + 1], p[a * 3 + 2] - p[b * 3 + 2])
+    }
+    expect(border).toBeCloseTo(4 * 63, 0)
     // Et la simplification reste nette : bien moins que les 7 938 triangles du pas fin.
     expect(mesh.indices.length / 3).toBeLessThan(4000)
+  })
+})
+
+describe('passage Lambert 93 → repère local', () => {
+  it('reste à quelques centimètres de la projection exacte à 700 m', async () => {
+    const { affineLambertToLocal } = await import('./terrain')
+    const { fromLambert93, toLambert93 } = await import('./geo/lambert93')
+    const { localFrame, toLocal } = await import('./geo/local')
+    const o = toLambert93(48.5818, 7.7509)
+    const frame = localFrame(48.5818, 7.7509)
+    const affine = affineLambertToLocal(frame, o.x, o.y)
+    for (const [dx, dy] of [[700, 0], [0, -700], [500, 500], [-500, 500]]) {
+      const g = fromLambert93(o.x + dx, o.y + dy)
+      const exact = toLocal(frame, g.lat, g.lon)
+      const a = affine(o.x + dx, o.y + dy)
+      expect(Math.hypot(a.e - exact.e, a.n - exact.n)).toBeLessThan(0.05)
+    }
   })
 })

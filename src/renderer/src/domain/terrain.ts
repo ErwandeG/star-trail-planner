@@ -1,3 +1,5 @@
+import { TOLERANCE_PER_M } from './lod'
+import { quadLevels, quadTriangulate, type QuadGrid } from './quadMesh'
 import { buildBuildingGeometry } from './buildings3d'
 import { bbox, contains, distanceToBuilding, type Building } from './geo/buildings'
 import { fromLambert93, toLambert93 } from './geo/lambert93'
@@ -155,6 +157,68 @@ export interface TerrainMesh {
  * Les sommets passent de Lambert 93 au repère local par la projection inverse,
  * ce qui corrige la convergence des méridiens (le nord vrai, pas le nord du quadrillage).
  */
+/**
+ * Lambert 93 → repère local (Est, Nord) par une transformation affine calée autour de l'observateur :
+ * la projection inverse exacte coûte cher et, à l'échelle de la scène (moins d'1 km), l'écart reste de
+ * quelques centimètres au plus loin, sans aucune discontinuité entre sommets voisins.
+ */
+export function affineLambertToLocal(frame: LocalFrame, x0: number, y0: number): (x: number, y: number) => { e: number; n: number } {
+  const exact = (x: number, y: number) => {
+    const g = fromLambert93(x, y)
+    return toLocal(frame, g.lat, g.lon)
+  }
+  const H = 100
+  const o = exact(x0, y0)
+  const px = exact(x0 + H, y0)
+  const mx = exact(x0 - H, y0)
+  const py = exact(x0, y0 + H)
+  const my = exact(x0, y0 - H)
+  const eX = (px.e - mx.e) / (2 * H)
+  const eY = (py.e - my.e) / (2 * H)
+  const nX = (px.n - mx.n) / (2 * H)
+  const nY = (py.n - my.n) / (2 * H)
+  return (x, y) => {
+    const dx = x - x0
+    const dy = y - y0
+    return { e: o.e + eX * dx + eY * dy, n: o.n + nX * dx + nY * dy }
+  }
+}
+
+/**
+ * Retire les sommets qu'aucun triangle n'utilise (sol fusionné en grands blocs ou caché sous les
+ * bâtiments) et renumérote les triangles : autant de mémoire en moins, ici et sur la carte graphique.
+ */
+export function compactVertices(
+  indices: Uint32Array,
+  positions: Float32Array,
+  kinds: Uint8Array,
+  elevation: Float32Array,
+  contact: Float32Array
+): { positions: Float32Array; kinds: Uint8Array; indices: Uint32Array; elevation: Float32Array; contact: Float32Array } {
+  const remap = new Int32Array(kinds.length).fill(-1)
+  let n = 0
+  for (let t = 0; t < indices.length; t++) if (remap[indices[t]] < 0) remap[indices[t]] = n++
+  const out = {
+    positions: new Float32Array(n * 3),
+    kinds: new Uint8Array(n),
+    indices: new Uint32Array(indices.length),
+    elevation: new Float32Array(n),
+    contact: new Float32Array(n)
+  }
+  for (let i = 0; i < kinds.length; i++) {
+    const j = remap[i]
+    if (j < 0) continue
+    out.positions[j * 3] = positions[i * 3]
+    out.positions[j * 3 + 1] = positions[i * 3 + 1]
+    out.positions[j * 3 + 2] = positions[i * 3 + 2]
+    out.kinds[j] = kinds[i]
+    out.elevation[j] = elevation[i]
+    out.contact[j] = contact[i]
+  }
+  for (let t = 0; t < indices.length; t++) out.indices[t] = remap[indices[t]]
+  return out
+}
+
 export function buildTerrain(
   observer: { x: number; y: number; lat: number; lon: number },
   mns: ElevationGrid,
@@ -181,6 +245,7 @@ export function buildTerrain(
   const kinds = new Uint8Array(cols * rows)
   const groundRel = new Float32Array(cols * rows)
   const frame = localFrame(observer.lat, observer.lon)
+  const lambertToLocal = affineLambertToLocal(frame, observer.x, observer.y)
   let fallbackCells = 0
   let maskedCells = 0
 
@@ -242,8 +307,7 @@ export function buildTerrain(
           }
         }
       }
-      const g = fromLambert93(x, y)
-      const local = toLocal(frame, g.lat, g.lon)
+      const local = lambertToLocal(x, y)
       positions[i * 3] = local.e
       positions[i * 3 + 1] = h - eyeAltitude
       groundRel[i] = ground - eyeAltitude
@@ -255,19 +319,28 @@ export function buildTerrain(
   // Pas fin gardé seulement autour des façades (ombres de contact) ; sous les bâtiments, le sol est caché.
   const lock = new Uint8Array(cols * rows)
   for (let i = 0; i < lock.length; i++) lock[i] = nearBuilding[i] && buildingAt[i] < 0 ? 1 : 0
-  const ground = assembleMesh(positions, kinds, groundRel, cols, rows, 0, 0, eyeAltitude, lock)
+  // Sol caché : sommets à l'intérieur d'un bâtiment, loin de ses murs (voisins tous dans l'emprise).
+  const deep = new Uint8Array(cols * rows)
+  for (let r = 1; r < rows - 1; r++)
+    for (let c = 1; c < cols - 1; c++) {
+      let ok = 1
+      for (let dr = -1; dr <= 1 && ok; dr++) for (let dc = -1; dc <= 1 && ok; dc++) if (buildingAt[(r + dr) * cols + c + dc] < 0) ok = 0
+      deep[r * cols + c] = ok
+    }
+  const distanceAt = (r: number, c: number) =>
+    Math.hypot(mns.minX + (c + 0.5) * mns.res - observer.x, mns.maxY - (r + 0.5) * mns.res - observer.y)
+  const ground = assembleMesh(positions, kinds, groundRel, cols, rows, 0, 0, eyeAltitude, lock, deep, distanceAt)
 
   // Bâtiments reconstruits : murs verticaux des emprises BD TOPO, toits LiDAR.
   const toScene = (x: number, y: number, h: number): [number, number, number] => {
-    const g = fromLambert93(x, y)
-    const local = toLocal(frame, g.lat, g.lon)
+    const local = lambertToLocal(x, y)
     return [local.e, h - eyeAltitude, -local.n]
   }
   const groundAltitude = (x: number, y: number) => sample(mnt, x, y)
   const kept: Building[] = []
   const keptIndex = touched.map((b, k) => (replaced[k] ? -1 : kept.push(b) - 1))
   const buildingAtKept = buildingAt.map((k) => (k >= 0 ? keptIndex[k] : -1))
-  const bld = buildBuildingGeometry(kept, buildingAtKept, mns, groundAltitude, toScene)
+  const bld = buildBuildingGeometry(kept, buildingAtKept, mns, groundAltitude, toScene, observer)
   const hdMesh = hd ? hdGeometry(hd, observer, radius, toScene, groundAltitude) : null
   if (hdMesh) {
     // Les triangles HD s'ajoutent aux bâtiments reconstruits restants (hors maquette).
@@ -301,12 +374,9 @@ export function buildTerrain(
   for (let i = 0; i < cols * rows; i++) if (nearBuilding[i]) contact[i] = 0.72
 
   const total = maskedCells + bld.footprintCells
+  const compact = compactVertices(allIndices, allPositions, allKinds, elevation, contact)
   return {
-    positions: allPositions,
-    kinds: allKinds,
-    indices: allIndices,
-    elevation,
-    contact,
+    ...compact,
     outline: Float32Array.from(bld.lines),
     fallbackShare: total ? (fallbackCells + bld.fallbackCells) / total : 0,
     eyeAltitude
@@ -366,7 +436,7 @@ export function eyePosition(
 }
 
 /** Sol plat : côté maximal d'un bloc fusionné (cellules) et écart toléré au plan. */
-const FLAT_BLOCK = 16
+const FLAT_BLOCK = 32
 const FLAT_TOLERANCE_M = 0.05
 
 /** Bas des cimes : 40 % de la hauteur de l'arbre, au plus 5 m au-dessus du sol. */
@@ -390,7 +460,11 @@ function assembleMesh(
   maskedCells: number,
   eyeAltitude: number,
   /** Sommets à garder au pas fin (abords des bâtiments : ombres de contact). */
-  lock?: Uint8Array
+  lock?: Uint8Array,
+  /** Sommets cachés sous un bâtiment : les cases dont les 4 coins le sont ne sont pas construites. */
+  hidden?: Uint8Array,
+  /** Distance horizontale (m) entre le sommet (r, c) et l'œil, pour la tolérance de simplification. */
+  distanceAt?: (r: number, c: number) => number
 ): TerrainMesh {
   const n = cols * rows
   const isVeg = (i: number) => kinds[i] === SurfaceKind.Vegetation
@@ -443,60 +517,43 @@ function assembleMesh(
       if (isVeg(p) && isVeg(q)) idx.push(p, q, bottomOf(q), p, bottomOf(q), bottomOf(p))
     }
   }
-  // Sol plat : blocs jusqu'à 16 × 16 cellules réduits à un éventail (4 × côté triangles) quand tous leurs sommets
-  // sont du sol (ni arbre, ni abords de façade) à moins de 5 cm du plan des deux triangles.
-  // Sur une place ou une rue, des dizaines de fois moins de triangles ; le relief garde le pas fin.
+  // Sol plat : quadtree équilibré (voir quadMesh). Un bloc de sol (ni arbre, ni abords de façade) plan à
+  // 5 cm près ne coûte que 2 triangles ; le relief, les arbres et les abords gardent le pas fin.
   const y = (r: number, c: number) => top[(r * cols + c) * 3 + 1]
-  const mergeable = (r0: number, c0: number, size: number): boolean => {
-    const r1 = r0 + size
-    const c1 = c0 + size
-    if (r1 > rows - 1 || c1 > cols - 1) return false
-    const hA = y(r0, c0)
-    const hB = y(r0, c1)
-    const hC = y(r1, c0)
-    const hD = y(r1, c1)
-    for (let r = r0; r <= r1; r++) {
-      for (let c = c0; c <= c1; c++) {
-        const i = r * cols + c
-        if (kinds[i] !== SurfaceKind.Ground || lock?.[i]) return false
-        const u = (c - c0) / size
-        const v = (r - r0) / size
-        const h = u + v <= 1 ? hA + u * (hB - hA) + v * (hC - hA) : hD + (1 - u) * (hC - hD) + (1 - v) * (hB - hD)
-        if (Math.abs(y(r, c) - h) > FLAT_TOLERANCE_M) return false
-      }
-    }
+  const groundCell = (r: number, c: number): boolean => {
+    for (const i of [r * cols + c, r * cols + c + 1, (r + 1) * cols + c, (r + 1) * cols + c + 1])
+      if (kinds[i] !== SurfaceKind.Ground || lock?.[i]) return false
     return true
   }
-  const emit = (r0: number, c0: number, size: number): void => {
-    const a = r0 * cols + c0
-    if (size > 1 && mergeable(r0, c0, size)) {
-      // Éventail depuis le centre du bloc, appuyé sur TOUS les sommets du pourtour : les bords
-      // coïncident exactement avec les cellules ou blocs voisins, sans fissure (pas de jonction en T).
-      const center = a + (size / 2) * cols + size / 2
-      const ring: number[] = []
-      for (let k = 0; k < size; k++) ring.push(a + k) // bord nord, d'ouest en est
-      for (let k = 0; k < size; k++) ring.push(a + size + k * cols) // bord est, vers le sud
-      for (let k = 0; k < size; k++) ring.push(a + size * cols + size - k) // bord sud, vers l'ouest
-      for (let k = 0; k < size; k++) ring.push(a + (size - k) * cols) // bord ouest, vers le nord
-      for (let k = 0; k < ring.length; k++) idx.push(center, ring[(k + 1) % ring.length], ring[k])
-      return
-    }
-    if (size === 1) {
-      if (r0 < rows - 1 && c0 < cols - 1) {
-        tri(a, a + cols, a + 1)
-        tri(a + 1, a + cols, a + cols + 1)
+  // Tolérance croissante avec la distance à l'œil : l'écart reste de l'ordre d'un pixel à l'écran.
+  const tolerance = (r: number, c: number, s: number) =>
+    Math.max(FLAT_TOLERANCE_M, (distanceAt?.(r + s / 2, c + s / 2) ?? 0) * TOLERANCE_PER_M)
+  const grid: QuadGrid = { rows: rows - 1, cols: cols - 1, height: y, cellOk: groundCell, tolerance, maxSize: FLAT_BLOCK }
+  // Cases cachées comptées par sommes cumulées : un bloc entier se teste en temps constant.
+  const cw = cols - 1
+  const hiddenSum = new Int32Array(rows * cols)
+  if (hidden)
+    for (let r = 0; r < rows - 1; r++)
+      for (let c = 0; c < cw; c++) {
+        const i = r * cols + c
+        const h = hidden[i] && hidden[i + 1] && hidden[i + cols] && hidden[i + cols + 1] ? 1 : 0
+        hiddenSum[(r + 1) * cols + c + 1] = h + hiddenSum[r * cols + c + 1] + hiddenSum[(r + 1) * cols + c] - hiddenSum[r * cols + c]
       }
-      return
-    }
-    const h = size / 2
-    emit(r0, c0, h)
-    emit(r0, c0 + h, h)
-    emit(r0 + h, c0, h)
-    emit(r0 + h, c0 + h, h)
-  }
-  for (let r = 0; r < rows - 1; r += FLAT_BLOCK) {
-    for (let c = 0; c < cols - 1; c += FLAT_BLOCK) emit(r, c, FLAT_BLOCK)
-  }
+  const isHidden = (r: number, c: number, s: number) =>
+    !!hidden &&
+    hiddenSum[(r + s) * cols + c + s] - hiddenSum[r * cols + c + s] - hiddenSum[(r + s) * cols + c] + hiddenSum[r * cols + c] === s * s
+  quadTriangulate(
+    grid,
+    quadLevels(grid),
+    (r, c) => r * cols + c,
+    (r, c) => {
+      const a = r * cols + c
+      tri(a, a + cols, a + 1)
+      tri(a + 1, a + cols, a + cols + 1)
+    },
+    idx,
+    isHidden
+  )
 
   return {
     positions,

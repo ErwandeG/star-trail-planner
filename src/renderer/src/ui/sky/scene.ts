@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import type { Enu, MoonState, StarRow } from '../../domain/astro/sky'
 import { SurfaceKind, type TerrainMesh } from '../../domain/terrain'
+import { splitIntoTiles, tileSizeFor } from '../../domain/tiles'
 import type { HorizonResult } from './horizonClient'
 
 /** Couleurs de la surface : sol, bâtiment, végétation, volume BD TOPO de repli. */
@@ -501,7 +502,7 @@ export class SkyScene {
     if (mat) mat.uniforms.glow.value = Math.max(0, Math.min(1, strength))
   }
 
-  private terrain?: THREE.Mesh
+  private terrain?: THREE.Group
   private outline?: THREE.LineSegments
 
   /**
@@ -517,8 +518,9 @@ export class SkyScene {
   setTerrain(mesh: TerrainMesh | null, radius = 50): void {
     if (this.terrain) {
       this.scene.remove(this.terrain)
-      this.terrain.geometry.dispose()
-      ;(this.terrain.material as THREE.Material).dispose()
+      const tiles = this.terrain.children as THREE.Mesh[]
+      for (const tile of tiles) tile.geometry.dispose()
+      ;(tiles[0]?.material as THREE.Material | undefined)?.dispose()
       this.terrain = undefined
     }
     if (this.outline) {
@@ -570,18 +572,26 @@ export class SkyScene {
       colors[i * 3 + 2] = tmp.b
     }
     geom.setAttribute('color', new THREE.BufferAttribute(colors, 3))
-    this.terrain = new THREE.Mesh(
-      geom,
-      new THREE.MeshBasicMaterial({
-        vertexColors: true,
-        side: THREE.DoubleSide,
-        // Faces légèrement repoussées : le liseré des arêtes passe devant sans scintiller.
-        polygonOffset: true,
-        polygonOffsetFactor: 1,
-        polygonOffsetUnits: 1
-      })
-    )
-    this.terrain.renderOrder = -1
+    const material = new THREE.MeshBasicMaterial({
+      vertexColors: true,
+      side: THREE.DoubleSide,
+      // Faces légèrement repoussées : le liseré des arêtes passe devant sans scintiller.
+      polygonOffset: true,
+      polygonOffsetFactor: 1,
+      polygonOffsetUnits: 1
+    })
+    // Tuiles : mêmes sommets (envoyés une fois à la carte graphique), triangles répartis par zone.
+    // Three.js n'affiche que les tuiles dans le champ de l'appareil.
+    this.terrain = new THREE.Group()
+    for (const tile of splitIntoTiles(mesh.positions, mesh.indices, tileSizeFor(radius))) {
+      const g = new THREE.BufferGeometry()
+      for (const name of ['position', 'normal', 'color']) g.setAttribute(name, geom.getAttribute(name))
+      g.setIndex(new THREE.BufferAttribute(tile.indices, 1))
+      g.boundingSphere = new THREE.Sphere(new THREE.Vector3(...tile.center), tile.radius)
+      const m = new THREE.Mesh(g, material)
+      m.renderOrder = -1
+      this.terrain.add(m)
+    }
     this.scene.add(this.terrain)
 
     if (mesh.outline.length > 0) {
