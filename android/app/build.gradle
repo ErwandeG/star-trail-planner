@@ -9,12 +9,20 @@ def versionParts = appVersion.tokenize('.').collect { it as int }
 def appVersionCode = versionParts[0] * 10000 + versionParts[1] * 100 + versionParts[2]
 
 // Signature de l'APK publié : clé et mots de passe dans keystore.properties, à la racine du dépôt,
-// exclu de git (comme le dossier signing/). Sans ce fichier, l'APK release n'est pas signé.
+// exclu de git (comme le dossier signing/). Sur GitHub Actions, les mêmes valeurs viennent des secrets,
+// par les variables d'environnement ANDROID_KEYSTORE_FILE, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS
+// et ANDROID_KEY_PASSWORD. Sans l'un ni l'autre, l'APK release n'est pas signé.
 def keystorePropertiesFile = rootProject.file('../keystore.properties')
 def keystoreProperties = new Properties()
 if (keystorePropertiesFile.exists()) {
     keystorePropertiesFile.withInputStream { keystoreProperties.load(it) }
+} else if (System.getenv('ANDROID_KEYSTORE_FILE')) {
+    keystoreProperties.setProperty('storeFile', System.getenv('ANDROID_KEYSTORE_FILE'))
+    keystoreProperties.setProperty('storePassword', System.getenv('ANDROID_KEYSTORE_PASSWORD') ?: '')
+    keystoreProperties.setProperty('keyAlias', System.getenv('ANDROID_KEY_ALIAS') ?: 'star-trail-planner')
+    keystoreProperties.setProperty('keyPassword', System.getenv('ANDROID_KEY_PASSWORD') ?: '')
 }
+def hasSigningKey = !keystoreProperties.isEmpty()
 
 android {
     namespace = "io.github.erwandeg.startrailplanner"
@@ -34,8 +42,10 @@ android {
     }
     signingConfigs {
         release {
-            if (keystorePropertiesFile.exists()) {
-                storeFile rootProject.file('../' + keystoreProperties['storeFile'])
+            if (hasSigningKey) {
+                // Chemin relatif à la racine du dépôt (keystore.properties) ou absolu (GitHub Actions).
+                def store = new File(keystoreProperties['storeFile'])
+                storeFile store.isAbsolute() ? store : rootProject.file('../' + keystoreProperties['storeFile'])
                 storePassword keystoreProperties['storePassword']
                 keyAlias keystoreProperties['keyAlias']
                 keyPassword keystoreProperties['keyPassword']
@@ -46,12 +56,12 @@ android {
         debug {
             // Version de développement signée avec la même clé : elle s'installe par-dessus la version
             // publiée sans désinstaller (réglages conservés), pour inspecter l'app depuis le PC.
-            if (keystorePropertiesFile.exists()) signingConfig signingConfigs.release
+            if (hasSigningKey) signingConfig signingConfigs.release
         }
         release {
             // Jamais débogable (WebView comprise) dans l'APK publié.
             debuggable false
-            signingConfig keystorePropertiesFile.exists() ? signingConfigs.release : null
+            signingConfig hasSigningKey ? signingConfigs.release : null
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }

@@ -1,0 +1,95 @@
+# Compile l'APK Android signé, vérifie sa signature et l'ajoute à la release GitHub avec ses empreintes.
+# Se déclenche à la publication d'une release ; peut aussi être lancé à la main pour une release existante.
+#
+# Secrets du dépôt (saisis par le propriétaire, jamais dans le code) :
+#   ANDROID_KEYSTORE_BASE64    clé de signature (.jks) encodée en base64
+#   ANDROID_KEYSTORE_PASSWORD  mot de passe de la clé
+#   ANDROID_KEY_PASSWORD       mot de passe de l'alias (le même pour une clé PKCS12)
+name: Android
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release à compléter (par exemple v0.6.0)
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      # Empreinte SHA-256 du certificat de signature attendu : un APK signé par une autre clé est refusé.
+      EXPECTED_CERT_SHA256: bbd17896f05dc572fe6f37d2cf6aeaa84f3302ff05386a97818d3b9e441fecc0
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Dépendances
+        run: npm ci
+
+      - name: Audit des dépendances de l'app
+        run: npm audit --omit=dev --audit-level=high
+
+      - name: Tests
+        run: npm test
+
+      - name: Clé de signature
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          test -n "$KEYSTORE_BASE64" || { echo "::error::Secret ANDROID_KEYSTORE_BASE64 absent"; exit 1; }
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+
+      - name: Compilation de l'APK
+        env:
+          ANDROID_KEYSTORE_FILE: ${{ runner.temp }}/release.jks
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: node scripts/android-build.mjs release
+
+      - name: Vérification de la signature et empreintes
+        run: |
+          rm -f "$RUNNER_TEMP/release.jks"
+          APK=$(ls dist/*-android.apk)
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$BT/apksigner" verify --print-certs "$APK" | tee certs.txt
+          CERT=$(grep -m1 'certificate SHA-256 digest' certs.txt | awk '{print $NF}')
+          if [ "$CERT" != "$EXPECTED_CERT_SHA256" ]; then
+            echo "::error::Certificat de signature inattendu : $CERT"
+            exit 1
+          fi
+          echo "APK=$APK" >> "$GITHUB_ENV"
+          echo "APK_SHA256=$(sha256sum "$APK" | cut -d' ' -f1)" >> "$GITHUB_ENV"
+
+      - name: Ajout à la release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload "$TAG" "$APK" --clobber
+          gh release view "$TAG" --json body -q .body > notes.md
+          if ! grep -q "Empreintes de l’APK Android" notes.md; then
+            {
+              printf '\n\n## Empreintes de l’APK Android\n\n'
+              printf -- '- APK (SHA-256) : `%s`\n' "$APK_SHA256"
+              printf -- '- Certificat de signature (SHA-256) : `%s`\n\n' "$EXPECTED_CERT_SHA256"
+              printf 'Pour vérifier : `apksigner verify --print-certs` sur l’APK doit afficher la même empreinte de certificat.\n'
+            } >> notes.md
+            gh release edit "$TAG" --notes-file notes.md
+          fi
