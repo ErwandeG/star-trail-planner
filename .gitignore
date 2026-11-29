@@ -2,3 +2,9 @@ node_modules/
 out/
 dist/
 *.log
+
+# Signature Android : clé et mots de passe, jamais dans le dépôt
+signing/
+keystore.properties
+*.jks
+*.keystore
