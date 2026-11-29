@@ -54,4 +54,27 @@ describe('quadtree équilibré', () => {
     for (let r = 0; r < g.rows; r++)
       for (let c = 0; c + 1 < g.cols; c++) expect(Math.abs(levels[r * g.cols + c] - levels[r * g.cols + c + 1])).toBeLessThanOrEqual(1)
   })
+
+  it('impose des blocs au loin même sur un sol irrégulier, sans fissure', () => {
+    const g: QuadGrid = {
+      rows: 64,
+      cols: 64,
+      height: (r, c) => Math.sin(r * 1.3) * Math.cos(c * 0.7),
+      cellOk: () => true,
+      tolerance: 0.05,
+      maxSize: 32,
+      forcedSize: (_r, c) => (c > 32 ? 4 : 1)
+    }
+    const idx = mesh(g)
+    expect(idx.length / 3).toBeLessThan(64 * 64 * 2 * 0.7)
+    const edges = new Set<string>()
+    for (let t = 0; t < idx.length; t += 3) for (let k = 0; k < 3; k++) edges.add(`${idx[t + k]}>${idx[t + ((k + 1) % 3)]}`)
+    const n = g.cols + 1
+    const onBorder = (v: number) => v % n === 0 || v % n === g.cols || v < n || v >= g.rows * n
+    for (const key of edges) {
+      const [a, b] = key.split('>').map(Number)
+      if (onBorder(a) && onBorder(b)) continue
+      expect(edges.has(`${b}>${a}`), `arête ${key} sans voisine`).toBe(true)
+    }
+  })
 })
