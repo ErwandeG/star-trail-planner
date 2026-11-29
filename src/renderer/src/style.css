@@ -189,6 +189,15 @@ body {
   border-right: 1px solid var(--border);
 }
 
+/* Sur ordinateur, pas d'ascenseur visible : le panneau défile à la molette ou au pavé tactile. */
+html:not(.phone) .panel {
+  scrollbar-width: none;
+}
+
+html:not(.phone) .panel::-webkit-scrollbar {
+  display: none;
+}
+
 /* Le panneau défile : ses blocs gardent leur hauteur au lieu d'être écrasés. */
 .panel > * {
   flex-shrink: 0;
