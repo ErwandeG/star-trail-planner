@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://data.geopf.fr; connect-src 'self' https://data.geopf.fr https://data.strasbourg.eu https://s3.eu-west-2.wasabisys.com"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://data.geopf.fr; connect-src 'self' https://api.open-meteo.com https://data.geopf.fr https://data.strasbourg.eu https://s3.eu-west-2.wasabisys.com"
     />
     <title>Star Trail Planner</title>
   </head>
@@ -44,7 +44,7 @@
         </section>
 
         <section class="calendar" aria-labelledby="calendar-title">
-          <h2 id="calendar-title" class="section-title">Calendrier lunaire</h2>
+          <h2 id="calendar-title" class="section-title">Calendrier lunaire et météo</h2>
           <div class="cal-header">
             <button id="cal-prev" class="cal-nav" type="button" aria-label="Mois précédent">‹</button>
             <span id="cal-month" class="cal-month"></span>
@@ -63,6 +63,7 @@
             </li>
             <li class="legend-wide">🌑 nouvelle Lune · 🌓 premier quartier · 🌕 pleine Lune · 🌗 dernier quartier</li>
             <li class="legend-wide"><span class="day-badge legend-badge">N</span>Nuit nautique (nuit astronomique absente ou &lt; 1 h)</li>
+            <li class="legend-wide">Ciel des 10 prochaines nuits : ✨ dégagé · 🌤 peu nuageux · ⛅ nuageux · ☁ couvert · 🌧 🌨 pluie ou neige probable (prévisions Open-Meteo, CC BY 4.0)</li>
           </ul>
         </section>
 
@@ -211,7 +212,7 @@
                 <span class="sky-legend"><i class="lg lg-vegetation"></i>arbres</span>
                 <span class="sky-legend"><i class="lg lg-fallback"></i>volumes BD TOPO (pas de LiDAR)</span>
                 · Relief et bâtiments : IGN LiDAR HD et BD TOPO ; bâtiments HD : maquette 3D 2022 de l’Eurométropole de Strasbourg (licence Etalab 2.0) ; relief lointain : IGN RGE ALTI.
-                pollution lumineuse : atlas de David Lorenz (2025, données VIIRS) ; Étoiles : base HYG v4.1 (Hipparcos, Yale Bright Star, Gliese), licence CC BY-SA 4.0. Calculs : astronomy-engine.
+                pollution lumineuse : atlas de David Lorenz (2025, données VIIRS) ; Étoiles : base HYG v4.1 (Hipparcos, Yale Bright Star, Gliese), licence CC BY-SA 4.0. Météo : Open-Meteo (CC BY 4.0), modèles Météo-France. Calculs : astronomy-engine.
               </p>
           <p class="cache-line">
             Données en cache : <span id="cache-size">…</span> (limite 1 Go, les plus anciennes partent d’elles-mêmes)
@@ -225,7 +226,7 @@
 
       <main class="main">
         <div id="map" class="map" aria-label="Carte"></div>
-        <p id="map-hint" class="map-hint">Cliquez sur la carte pour voir le ciel depuis ce point.</p>
+        <p id="map-hint" class="map-hint">Cliquez pour choisir le point · double-cliquez pour voir le ciel en 3D.</p>
 
         <section id="sky" class="sky" hidden aria-label="Vue du ciel à hauteur d’homme">
           <header class="sky-bar">

@@ -20,7 +20,7 @@ const currentLabel = byId<HTMLParagraphElement>('current-label')
 const currentMeta = byId<HTMLParagraphElement>('current-meta')
 const mapEl = byId('map')
 const mapHint = byId('map-hint')
-const HINT = 'Cliquez sur la carte pour voir le ciel depuis ce point.'
+const HINT = 'Cliquez pour choisir le point · double-cliquez pour voir le ciel en 3D.'
 
 function showCurrent(place: Place): void {
   currentLabel.textContent = place.label
@@ -108,11 +108,8 @@ const sky = setupSkyView(
     sidebar.setSkyMode(false)
     // Le point de la carte reprend le dernier emplacement du point de vue en 3D.
     const place: Place = { label: observer.label, lat: observer.lat, lon: observer.lon, kind: 'point' }
-    currentPlace = place
     placeMap.movePoint(place)
-    showCurrent(place)
-    calendar.setPlace(place)
-    saveLastPlace(place)
+    setCurrentPlace(place)
   }
 )
 
@@ -165,18 +162,47 @@ function flashHint(text: string, tone: 'info' | 'error'): void {
   }, 4000)
 }
 
-const placeMap = createMap(mapEl, currentPlace, async (lat, lon) => {
+/** Change le lieu de calcul : point de la carte, libellé, calendrier et météo, lieu mémorisé. */
+function setCurrentPlace(place: Place): void {
+  currentPlace = place
+  showCurrent(place)
+  calendar.setPlace(place)
+  saveLastPlace(place)
+}
+
+// Simple clic : choisit le point (vérifié en France). Double clic : ouvre la vue 3D depuis ce point,
+// une fois le point du premier clic vérifié.
+let lastPick: Promise<Place | null> = Promise.resolve(null)
+async function pickPoint(lat: number, lon: number): Promise<Place | null> {
   flashHint('Vérification du point…', 'info')
   const check = await checkPointInFrance(lat, lon)
   if (check.status === 'outside') {
     flashHint('Ce point est hors de France métropolitaine : choisissez un point en France.', 'error')
-    return
+    placeMap.setPoint(currentPlace)
+    return null
   }
   mapHint.textContent = HINT
   delete mapHint.dataset.tone
   const label = check.status === 'inside' && check.label ? `Près de ${check.label}` : 'Point choisi sur la carte'
-  openSky({ lat, lon, label }, calendar.selectedNight())
-})
+  const place: Place = { label, lat, lon, kind: 'point' }
+  placeMap.setPoint(place)
+  setCurrentPlace(place)
+  return place
+}
+
+const placeMap = createMap(
+  mapEl,
+  currentPlace,
+  (lat, lon) => {
+    // Le point bouge tout de suite ; le libellé suit après vérification.
+    placeMap.setPoint({ ...currentPlace, lat, lon })
+    lastPick = pickPoint(lat, lon)
+  },
+  async () => {
+    const place = await lastPick
+    if (place) openSky({ lat: place.lat, lon: place.lon, label: place.label }, calendar.selectedNight())
+  }
+)
 
 // --- Recherche ---
 setupSearch(
@@ -188,10 +214,7 @@ setupSearch(
     results: byId('search-results')
   },
   (place) => {
-    currentPlace = place
     placeMap.showPlace(place)
-    showCurrent(place)
-    calendar.setPlace(place)
-    saveLastPlace(place)
+    setCurrentPlace(place)
   }
 )

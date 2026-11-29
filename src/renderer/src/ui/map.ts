@@ -20,12 +20,17 @@ export interface PlaceMap {
   showPlace(place: Place): void
   /** Déplace le point sans changer le zoom (retour de la vue 3D). */
   movePoint(place: Place): void
+  /** Place le point sans bouger la carte (clic sur la carte). */
+  setPoint(place: Place): void
 }
 
 export function createMap(
   container: HTMLElement,
   initial: Place,
-  onPick: (lat: number, lon: number) => void
+  /** Simple clic : choisit le point. */
+  onPick: (lat: number, lon: number) => void,
+  /** Double clic : ouvre la vue 3D depuis ce point. */
+  onOpen: (lat: number, lon: number) => void
 ): PlaceMap {
   const map = L.map(container, {
     center: [initial.lat, initial.lon],
@@ -34,7 +39,9 @@ export function createMap(
     maxZoom: 19,
     // La métropole et un peu de marge : on ne se perd pas au milieu de l'océan.
     maxBounds: L.latLngBounds([39.5, -9], [53, 13]),
-    maxBoundsViscosity: 0.8
+    maxBoundsViscosity: 0.8,
+    // Le double clic ouvre la vue 3D : le zoom reste à la molette et aux boutons.
+    doubleClickZoom: false
   })
 
   L.tileLayer(PLAN_IGN_URL, {
@@ -60,6 +67,7 @@ export function createMap(
   marker.bindTooltip(initial.label)
 
   map.on('click', (e: L.LeafletMouseEvent) => onPick(e.latlng.lat, e.latlng.lng))
+  map.on('dblclick', (e: L.LeafletMouseEvent) => onOpen(e.latlng.lat, e.latlng.lng))
 
   // Pollution lumineuse : couche de l'atlas et interrupteur, en haut à droite de la carte.
   const lpLayer = L.imageOverlay(
@@ -95,6 +103,10 @@ export function createMap(
       marker.setLatLng([place.lat, place.lon])
       marker.setTooltipContent(place.label)
       map.flyTo([place.lat, place.lon], zoomFor(place.kind), { duration: 0.8 })
+    },
+    setPoint(place) {
+      marker.setLatLng([place.lat, place.lon])
+      marker.setTooltipContent(place.label)
     },
     movePoint(place) {
       marker.setLatLng([place.lat, place.lon])
