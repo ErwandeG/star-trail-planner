@@ -1,0 +1,18 @@
+# Signale chaque semaine les dépendances à mettre à jour (bibliothèques de l'app, outils Android,
+# actions GitHub) par des demandes de fusion, à relire avant d'accepter.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+  - package-ecosystem: gradle
+    directory: /android
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 3
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
