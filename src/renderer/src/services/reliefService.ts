@@ -1,6 +1,6 @@
 import { toLambert93 } from '../domain/geo/lambert93'
-import { cleanNoData } from '../domain/terrain'
-import type { ReliefGrid } from '../domain/horizon'
+import { cleanNoData } from '../domain/scene3d/elevationGrid'
+import type { ReliefGrid } from '../domain/scene3d/horizon'
 import { fetchCached } from './cache'
 
 const WMS = 'https://data.geopf.fr/wms-r'

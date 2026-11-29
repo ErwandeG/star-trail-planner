@@ -1,15 +1,8 @@
 import { moveOutside, parseBuildings, type Building } from '../domain/geo/buildings'
 import { fromLambert93, toLambert93 } from '../domain/geo/lambert93'
-import {
-  SCENE_RADIUS_M,
-  gridResFor,
-  cleanNoData,
-  sceneExtent,
-  type ElevationGrid,
-  type TerrainMesh,
-  type TerrainOptions,
-  type WalkContext
-} from '../domain/terrain'
+import { cleanNoData, type ElevationGrid } from '../domain/scene3d/elevationGrid'
+import { SCENE_RADIUS_M, gridResFor, sceneExtent, type TerrainMesh, type TerrainOptions } from '../domain/scene3d/terrain'
+import type { WalkContext } from '../domain/scene3d/walk'
 import { localFrame } from '../domain/geo/local'
 import { describeFetchError, fetchCached } from './cache'
 import { loadHdBuildings } from './hdService'

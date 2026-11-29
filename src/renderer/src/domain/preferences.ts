@@ -7,14 +7,8 @@ import {
   SENSORS,
   type FrameOrientation
 } from './optics'
-import {
-  EYE_HEIGHT_M,
-  EYE_HEIGHT_MAX_M,
-  EYE_HEIGHT_MIN_M,
-  SCENE_RADII_M,
-  SCENE_RADIUS_M,
-  type SceneRadius
-} from './terrain'
+import { SCENE_RADII_M, SCENE_RADIUS_M, type SceneRadius } from './scene3d/terrain'
+import { EYE_HEIGHT_M, EYE_HEIGHT_MAX_M, EYE_HEIGHT_MIN_M } from './scene3d/walk'
 import { PROCESSINGS, type Processing } from './lightPollution'
 
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x))

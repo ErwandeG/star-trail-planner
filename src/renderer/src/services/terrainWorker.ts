@@ -1,7 +1,7 @@
 /// <reference lib="webworker" />
 // Construction de la surface 3D hors du fil principal : l'interface reste fluide pendant le calcul.
-import { hdCovers } from '../domain/hdModel'
-import { buildTerrain } from '../domain/terrain'
+import { hdCovers } from '../domain/scene3d/hdModel'
+import { buildTerrain } from '../domain/scene3d/terrain'
 import type { TerrainJob } from './terrainClient'
 
 self.onmessage = (e: MessageEvent<{ id: number; job: TerrainJob }>) => {

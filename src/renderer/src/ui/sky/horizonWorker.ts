@@ -1,6 +1,6 @@
 /// <reference lib="webworker" />
 // Calcul du profil d'horizon hors du fil principal : l'interface reste fluide.
-import { computeHorizon, ridgeSegments, type HorizonParams } from '../../domain/horizon'
+import { computeHorizon, ridgeSegments, type HorizonParams } from '../../domain/scene3d/horizon'
 
 self.onmessage = (e: MessageEvent<{ id: number; params: HorizonParams }>) => {
   const { id, params } = e.data

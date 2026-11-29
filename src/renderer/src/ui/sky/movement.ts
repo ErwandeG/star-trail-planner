@@ -4,7 +4,7 @@
  */
 import { distanceM, fromLocal, localFrame, stepToward } from '../../domain/geo/local'
 import { clampEyeHeight } from '../../domain/preferences'
-import { EYE_HEIGHT_MAX_M, EYE_HEIGHT_MIN_M, isBlocked } from '../../domain/terrain'
+import { EYE_HEIGHT_MAX_M, EYE_HEIGHT_MIN_M, isBlocked } from '../../domain/scene3d/walk'
 import { checkPointInFrance } from '../../services/geocoding'
 import type { SceneLoader } from './sceneLoader'
 import type { SkyState } from './skyState'

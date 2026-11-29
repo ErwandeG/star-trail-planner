@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { toLambert93 } from './geo/lambert93'
-import { distanceM, fromLocal, localFrame, stepToward, toLocal } from './geo/local'
-import { eyePosition, groundAt, isBlocked, type WalkContext } from './terrain'
+import { toLambert93 } from '../geo/lambert93'
+import { distanceM, fromLocal, localFrame, stepToward, toLocal } from '../geo/local'
+import { eyePosition, groundAt, isBlocked, type WalkContext } from './walk'
 
 const LAT = 48.5834
 const LON = 7.7458

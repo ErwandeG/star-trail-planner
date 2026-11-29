@@ -1,7 +1,9 @@
 import * as THREE from 'three'
 import type { Enu, MoonState, StarRow } from '../../domain/astro/sky'
-import { SurfaceKind, type TerrainMesh } from '../../domain/terrain'
-import { splitIntoTiles, tileSizeFor } from '../../domain/tiles'
+import { SurfaceKind } from '../../domain/scene3d/surface'
+import type { TerrainMesh } from '../../domain/scene3d/terrain'
+import { EYE_HEIGHT_M } from '../../domain/scene3d/walk'
+import { splitIntoTiles, tileSizeFor } from '../../domain/scene3d/tiles'
 import type { HorizonResult } from './horizonClient'
 
 /** Couleurs de la surface : sol, bâtiment, végétation, volume BD TOPO de repli. */
@@ -89,7 +91,6 @@ function dirTo(azDeg: number, altDeg: number, r: number): [number, number, numbe
  * Repère three : X = Est, Y = haut, Z = Sud (la caméra regarde vers −Z = Nord quand l'azimut vaut 0).
  * La caméra est à l'origine, à hauteur d'œil ; le sol est 1,70 m plus bas.
  */
-export const EYE_HEIGHT_M = 1.7
 const SKY_RADIUS = 5000
 
 export function toVec3(v: Enu, radius = SKY_RADIUS): THREE.Vector3 {

@@ -1,6 +1,6 @@
 import L from 'leaflet'
 import { fromLocal, localFrame, stepToward } from '../../domain/geo/local'
-import { SCENE_RADIUS_M } from '../../domain/terrain'
+import { SCENE_RADIUS_M } from '../../domain/scene3d/terrain'
 import { PLAN_IGN_URL } from '../map'
 
 export interface MiniMap {

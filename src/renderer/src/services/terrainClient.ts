@@ -1,7 +1,8 @@
 import type { Building } from '../domain/geo/buildings'
-import type { HdTileFrame } from '../domain/hdModel'
-import { hdCovers } from '../domain/hdModel'
-import { buildTerrain, type ElevationGrid, type TerrainMesh } from '../domain/terrain'
+import type { HdTileFrame } from '../domain/scene3d/hdModel'
+import { hdCovers } from '../domain/scene3d/hdModel'
+import type { ElevationGrid } from '../domain/scene3d/elevationGrid'
+import { buildTerrain, type TerrainMesh } from '../domain/scene3d/terrain'
 
 /** Tout ce qu'il faut pour construire la surface 3D : données simples, transmissibles à une tâche de fond. */
 export interface TerrainJob {

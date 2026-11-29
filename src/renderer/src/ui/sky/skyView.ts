@@ -18,7 +18,7 @@ import {
   sliderFromRelief
 } from '../../domain/optics'
 import { formatParisTime, parisDayOf, parisTime, type CalendarDay } from '../../domain/time'
-import type { SceneRadius } from '../../domain/terrain'
+import type { SceneRadius } from '../../domain/scene3d/terrain'
 import {
   DEFAULT_PREFERENCES,
   clampEyeHeight,

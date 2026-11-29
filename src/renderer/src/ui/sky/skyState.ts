@@ -1,6 +1,6 @@
 import type { ViewPreferences } from '../../domain/preferences'
 import type { FrameOrientation } from '../../domain/optics'
-import type { SceneRadius } from '../../domain/terrain'
+import type { SceneRadius } from '../../domain/scene3d/terrain'
 
 export interface Observer {
   lat: number
