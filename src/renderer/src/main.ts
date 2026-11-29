@@ -146,8 +146,12 @@ const calendar = setupCalendar(
     grid: byId('cal-grid'),
     detail: byId('night-detail')
   },
-  currentPlace,
-  (night) => openSky({ lat: currentPlace.lat, lon: currentPlace.lon, label: currentPlace.label }, night)
+  currentPlace
+)
+
+// Bouton sous le lieu de calcul : vue 3D depuis ce lieu, à la nuit choisie dans le calendrier.
+byId('open-sky').addEventListener('click', () =>
+  openSky({ lat: currentPlace.lat, lon: currentPlace.lon, label: currentPlace.label }, calendar.selectedNight())
 )
 
 // --- Carte : un clic ouvre la vue depuis ce point ---
