@@ -2,6 +2,17 @@ import { PHASE_EMOJI, PHASE_NAMES, moonPhasesInMonth, type MoonPhaseEvent } from
 import { computeMonth, TRANCHE_LABELS, type NightInfo } from '../domain/calendar'
 import type { Place } from '../domain/place'
 import {
+  FORECAST_NIGHTS,
+  summarizeNight,
+  UNCERTAIN_FROM_NIGHT,
+  weatherIcon,
+  weatherLines,
+  weatherSummary,
+  type HourlyForecast,
+  type NightWeather
+} from '../domain/weather'
+import { loadForecast } from '../services/weatherService'
+import {
   formatParisTime,
   monthName,
   nightTitle,
@@ -79,6 +90,28 @@ function presenceText(night: NightInfo): string[] {
   return lines
 }
 
+/** Rang de la nuit à partir de ce soir (0), négatif pour une nuit passée. */
+function nightIndex(day: CalendarDay, today: CalendarDay): number {
+  return Math.round((Date.UTC(day.year, day.month - 1, day.day) - Date.UTC(today.year, today.month - 1, today.day)) / 86_400_000)
+}
+
+/** Frise de la nuit : une tranche par heure, d'autant plus claire que le ciel est couvert. */
+function cloudStrip(w: NightWeather): HTMLElement {
+  const strip = el('div', 'wx-strip')
+  for (const h of w.hours) {
+    const cell = el('span', 'wx-hour')
+    cell.style.setProperty('--c', String(h.cloud / 100))
+    cell.title = `${formatParisTime(new Date(h.time))} : nuages ${Math.round(h.cloud)} %`
+    strip.append(cell)
+  }
+  const labels = el('div', 'wx-strip-ends')
+  labels.append(el('span', undefined, formatParisTime(new Date(w.hours[0].time))))
+  labels.append(el('span', undefined, formatParisTime(new Date(w.hours[w.hours.length - 1].time))))
+  const box = el('div', 'wx-strip-box')
+  box.append(strip, labels)
+  return box
+}
+
 export function setupCalendar(
   elements: CalendarElements,
   initialPlace: Place,
@@ -95,6 +128,35 @@ export function setupCalendar(
   function compute(): void {
     nights = computeMonth(view.year, view.month, place.lat, place.lon)
     phases = moonPhasesInMonth(view.year, view.month)
+  }
+
+  // --- Météo des 10 prochaines nuits (Open-Meteo), chargée pour le lieu de calcul ---
+  let forecast: HourlyForecast | null = null
+  let weatherState: 'loading' | 'ok' | 'error' = 'loading'
+  let weatherRequest = 0
+  function loadWeather(): void {
+    const request = ++weatherRequest
+    forecast = null
+    weatherState = 'loading'
+    loadForecast(place.lat, place.lon).then(
+      (f) => {
+        if (request !== weatherRequest) return
+        forecast = f
+        weatherState = 'ok'
+        render()
+      },
+      () => {
+        if (request !== weatherRequest) return
+        weatherState = 'error'
+        render()
+      }
+    )
+  }
+  /** Météo de la nuit si elle fait partie des 10 prochaines et que les prévisions sont là. */
+  function weatherOf(night: NightInfo): NightWeather | null {
+    const i = nightIndex(night.day, today)
+    if (!forecast || i < 0 || i >= FORECAST_NIGHTS || night.window.kind === 'none') return null
+    return summarizeNight(forecast, night.window.start, night.window.end)
   }
 
   function renderDetail(): void {
@@ -137,11 +199,30 @@ export function setupCalendar(
 
     for (const line of presenceText(night)) d.append(el('p', 'detail-line', line))
 
+    const idx = nightIndex(night.day, today)
+    if (idx >= 0 && idx < FORECAST_NIGHTS) {
+      d.append(el('h4', 'detail-subtitle', 'Météo de la nuit'))
+      const w = weatherOf(night)
+      if (w) {
+        for (const line of weatherLines(w)) d.append(el('p', 'detail-line', line))
+        d.append(cloudStrip(w))
+        if (idx >= UNCERTAIN_FROM_NIGHT) d.append(el('p', 'detail-hint', 'Prévision à plus de 5 jours : peu fiable.'))
+      } else {
+        const msg =
+          weatherState === 'loading'
+            ? 'Chargement des prévisions…'
+            : weatherState === 'error'
+              ? 'Météo indisponible (pas de connexion ou service injoignable).'
+              : 'Pas de prévision pour cette nuit.'
+        d.append(el('p', 'detail-line', msg))
+      }
+    }
+
     const open = el('button', 'detail-action', 'Voir le ciel cette nuit depuis le lieu de calcul')
     open.type = 'button'
     open.addEventListener('click', () => onOpenSky(night.day))
     d.append(open)
-    d.append(el('p', 'detail-hint', 'Ou cliquez sur la carte pour choisir le point de vue exact.'))
+    d.append(el('p', 'detail-hint', 'Ou double-cliquez sur la carte pour voir le ciel depuis un autre point.'))
   }
 
   function render(): void {
@@ -156,6 +237,7 @@ export function setupCalendar(
       const btn = el('button', `day tranche-${night.tranche}`)
       btn.type = 'button'
       if (sameDay(night.day, today)) btn.classList.add('is-today')
+      if (nightIndex(night.day, today) < 0) btn.classList.add('is-past')
       if (sameDay(night.day, selected)) btn.classList.add('is-selected')
       btn.setAttribute('aria-label', `${nightTitle(night.day)}, Lune éclairée à ${Math.round(night.illumination * 100)} %`)
       btn.append(el('span', 'day-num', String(night.day.day)))
@@ -173,6 +255,15 @@ export function setupCalendar(
       }
       const bar = presenceBar(night)
       if (bar) btn.append(bar)
+      const w = weatherOf(night)
+      if (w) {
+        const icon = el('span', 'day-wx', weatherIcon(w))
+        const uncertain = nightIndex(night.day, today) >= UNCERTAIN_FROM_NIGHT
+        if (uncertain) icon.classList.add('uncertain')
+        icon.title = weatherSummary(w) + (uncertain ? ' (prévision peu fiable)' : '')
+        btn.append(icon)
+        btn.setAttribute('aria-label', `${btn.getAttribute('aria-label')}, ${weatherSummary(w)}`)
+      }
       btn.addEventListener('click', () => {
         selected = night.day
         render()
@@ -200,11 +291,13 @@ export function setupCalendar(
 
   compute()
   render()
+  loadWeather()
 
   return {
     setPlace(p) {
       place = p
       compute()
+      loadWeather()
       render()
     },
     selectedNight: () => selected

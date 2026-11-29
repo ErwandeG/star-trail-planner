@@ -953,7 +953,7 @@ body {
 
 .day {
   position: relative;
-  height: 44px;
+  height: 50px;
   padding: 4px 4px 0;
   font: inherit;
   text-align: left;
@@ -996,6 +996,28 @@ body {
   right: 3px;
   font-size: 13px;
   line-height: 1;
+}
+
+.day.is-past {
+  opacity: 0.35;
+  filter: grayscale(1);
+}
+
+.day.is-past:hover {
+  opacity: 0.6;
+}
+
+/* Météo de la nuit : icône seule, au-dessus de la barre de présence de la Lune */
+.day-wx {
+  position: absolute;
+  right: 3px;
+  bottom: 13px;
+  font-size: 14px;
+  line-height: 1;
+}
+
+.day-wx.uncertain {
+  opacity: 0.45;
 }
 
 .day.has-phase .day-badge {
@@ -1095,6 +1117,39 @@ body {
 .detail-line,
 .detail-empty {
   margin: 4px 0 0;
+}
+
+.detail-subtitle {
+  margin: 10px 0 0;
+  font-size: 13px;
+}
+
+/* Frise de la nuit : une tranche par heure, sombre si dégagé, claire si couvert */
+.wx-strip-box {
+  margin-top: 6px;
+}
+
+.wx-strip {
+  display: flex;
+  height: 10px;
+  overflow: hidden;
+  border-radius: 3px;
+}
+
+.wx-hour {
+  flex: 1;
+  background: color-mix(in srgb, #cbd5e1 calc(var(--c) * 100%), var(--night));
+}
+
+.wx-hour + .wx-hour {
+  border-left: 1px solid rgb(0 0 0 / 0.15);
+}
+
+.wx-strip-ends {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10px;
+  color: var(--muted);
 }
 
 /* Interrupteur façon Android : piste arrondie, pastille qui glisse ; bleu quand activé. */
