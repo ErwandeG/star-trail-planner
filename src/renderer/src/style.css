@@ -1127,13 +1127,10 @@ body {
 /* Couverture nuageuse de la nuit : une barre par heure sur une échelle de 0 à 100 % */
 .wx-strip-box {
   --axis: 34px;
-  margin-top: 8px;
 }
 
-.wx-strip-title {
-  margin: 0 0 6px;
-  font-size: 11px;
-  color: var(--muted);
+.wx-strip-box .detail-line {
+  margin-bottom: 6px;
 }
 
 .wx-chart {

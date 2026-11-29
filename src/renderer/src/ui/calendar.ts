@@ -101,7 +101,7 @@ function nightIndex(day: CalendarDay, today: CalendarDay): number {
  */
 function cloudStrip(w: NightWeather): HTMLElement {
   const box = el('div', 'wx-strip-box')
-  box.append(el('p', 'wx-strip-title', 'Couverture nuageuse'))
+  box.append(el('p', 'detail-line', 'Couverture nuageuse :'))
   const chart = el('div', 'wx-chart')
   const axis = el('div', 'wx-axis')
   const strip = el('div', 'wx-strip')

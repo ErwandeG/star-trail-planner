@@ -103,13 +103,9 @@ export function weatherSummary(w: NightWeather): string {
   )
 }
 
-/** Lignes du détail de la nuit. */
+/** Lignes du détail de la nuit (les nuages sont montrés par la frise, heure par heure). */
 export function weatherLines(w: NightWeather): string[] {
-  const layers = [w.cloudLow, w.cloudMid, w.cloudHigh].every((v) => Number.isFinite(v))
-    ? ` (bas ${Math.round(w.cloudLow)} %, moyens ${Math.round(w.cloudMid)} %, hauts ${Math.round(w.cloudHigh)} %)`
-    : ''
   return [
-    `Nuages : ${Math.round(w.cloud)} % en moyenne${layers}.`,
     `Température : ${deg(w.tempStart)} → ${deg(w.tempEnd)} (minimum ${deg(w.tempMin)}).`,
     `Risque de ${w.snow ? 'neige' : 'pluie'} : ${Math.round(w.precipProbability)} %.`
   ]

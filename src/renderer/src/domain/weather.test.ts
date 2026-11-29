@@ -65,6 +65,9 @@ describe('météo de la nuit', () => {
   it('rend null hors de la période prévue, et détaille les étages', () => {
     const f = forecast(() => ({ cloud: 50, cloudLow: 10, cloudMid: 20, cloudHigh: 40 }))
     expect(summarizeNight(f, new Date(t0 + 40 * H), new Date(t0 + 50 * H))).toBeNull()
-    expect(weatherLines(summarizeNight(f, start, end)!)[0]).toBe('Nuages : 50 % en moyenne (bas 10 %, moyens 20 %, hauts 40 %).')
+    expect(weatherLines(summarizeNight(f, start, end)!)).toEqual([
+      'Température : 10° → 10° (minimum 10°).',
+      'Risque de pluie : 0 %.'
+    ])
   })
 })
