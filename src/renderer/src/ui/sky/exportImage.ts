@@ -73,16 +73,3 @@ export function composeCapture(source: HTMLCanvasElement, info: CaptureInfo): HT
   return out
 }
 
-/** Propose l'enregistrement du PNG (Electron ouvre la boîte « Enregistrer sous »). */
-export async function saveCapture(canvas: HTMLCanvasElement, fileName: string): Promise<void> {
-  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'))
-  if (!blob) throw new Error('Image impossible à produire')
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = fileName
-  document.body.append(a)
-  a.click()
-  a.remove()
-  setTimeout(() => URL.revokeObjectURL(url), 10_000)
-}

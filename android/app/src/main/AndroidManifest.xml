@@ -29,10 +29,23 @@
 
         </activity>
 
+        <!-- Partage de l'image exportée : fichiers du cache de l'app seulement (res/xml/file_paths.xml). -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+
     </application>
 
-    <!-- Permissions : Internet seulement. La localisation arrivera avec « Je suis ici »,
-         demandée au moment de s'en servir. -->
+    <!-- Permissions : Internet, et la localisation pour « Je suis ici », demandée au moment de s'en
+         servir (jamais en arrière-plan). -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
 </manifest>

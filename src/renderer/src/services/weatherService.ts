@@ -1,4 +1,5 @@
 import { FORECAST_NIGHTS, type HourlyForecast } from '../domain/weather'
+import { cacheGet, cachePut } from './cache'
 
 // Prévisions Open-Meteo (CC BY 4.0), modèles de Météo-France en priorité sur la France.
 
@@ -18,8 +19,9 @@ const HOURLY = [
 
 function forecastUrl(lat: number, lon: number): string {
   const q = new URLSearchParams({
-    latitude: lat.toFixed(3),
-    longitude: lon.toFixed(3),
+    // Position arrondie à environ 1 km : la maille du modèle météo, et rien de plus précis ne part.
+    latitude: lat.toFixed(2),
+    longitude: lon.toFixed(2),
     hourly: HOURLY.join(','),
     // Une journée de plus : la dernière nuit déborde sur le lendemain matin.
     forecast_days: String(FORECAST_NIGHTS + 1),
@@ -29,7 +31,24 @@ function forecastUrl(lat: number, lon: number): string {
   return `https://api.open-meteo.com/v1/forecast?${q}`
 }
 
+/**
+ * Prévisions en ligne ; la dernière réponse reçue pour ce point est gardée sur le disque et sert sans
+ * réseau (sur le terrain), tant qu'elle couvre encore des nuits à venir.
+ */
 async function download(lat: number, lon: number): Promise<HourlyForecast> {
+  const key = `meteo:${lat.toFixed(2)},${lon.toFixed(2)}`
+  try {
+    const forecast = await downloadOnline(lat, lon)
+    void cachePut(key, new TextEncoder().encode(JSON.stringify(forecast)).buffer as ArrayBuffer)
+    return forecast
+  } catch (e) {
+    const saved = await cacheGet(key)
+    if (saved) return JSON.parse(new TextDecoder().decode(saved)) as HourlyForecast
+    throw e
+  }
+}
+
+async function downloadOnline(lat: number, lon: number): Promise<HourlyForecast> {
   const res = await fetch(forecastUrl(lat, lon), { signal: AbortSignal.timeout(15_000) })
   if (!res.ok) throw new Error(`HTTP ${res.status}`)
   const json = (await res.json()) as { hourly?: Record<string, (number | null)[]> }

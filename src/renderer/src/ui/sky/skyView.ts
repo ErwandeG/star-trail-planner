@@ -25,8 +25,10 @@ import {
   clampReliefDistance
 } from '../../domain/preferences'
 import { loadPreferences, savePreferences } from '../../services/storage'
-import { EXPORT_LONG_SIDE_PX, composeCapture, saveCapture } from './exportImage'
+import { EXPORT_LONG_SIDE_PX, composeCapture } from './exportImage'
 import { platform } from '../../platform'
+import { franceDeclination } from '../../domain/deviceAim'
+import { setupDeviceAim } from './deviceAim'
 import { setupGestures } from './gestures'
 import { createMiniMap } from './miniMap'
 import { SkyScene } from './scene'
@@ -100,6 +102,8 @@ interface SkyElements {
   rollNum: HTMLInputElement
   treesOn: HTMLButtonElement
   hdOn: HTMLButtonElement
+  /** Viser avec le téléphone (boussole et gyroscope). */
+  aim: HTMLButtonElement
   nightOn: HTMLButtonElement
   awakeOn: HTMLButtonElement
   inertiaOn: HTMLButtonElement
@@ -658,7 +662,7 @@ export function setupSkyView(el: SkyElements, onClose: (observer: Observer) => v
 
   el.exportButton.addEventListener('click', async () => {
     try {
-      await saveCapture(renderForExport(), captureFileName(state))
+      await platform.saveImage(renderForExport(), captureFileName(state))
     } catch (e) {
       el.terrain.textContent = `Export impossible : ${(e as Error).message}`
       el.terrain.dataset.tone = 'error'
@@ -675,6 +679,8 @@ export function setupSkyView(el: SkyElements, onClose: (observer: Observer) => v
   })
   el.back.addEventListener('click', () => {
     el.root.hidden = true
+    aim.stop()
+    showAim()
     platform.keepAwake(false)
     onClose(state.observer)
   })
@@ -702,6 +708,7 @@ export function setupSkyView(el: SkyElements, onClose: (observer: Observer) => v
       lookFrom = { az: state.azimuth, alt: state.altitude }
     },
     look: (dx, dy) => {
+      if (aim.active) return // la vue suit le téléphone
       const degPerPx = viewFovV() / el.canvas.clientHeight
       state.azimuth = lookFrom.az - dx * degPerPx
       state.altitude = Math.max(-30, Math.min(90, lookFrom.alt + dy * degPerPx))
@@ -724,6 +731,7 @@ export function setupSkyView(el: SkyElements, onClose: (observer: Observer) => v
       rollFrom = state.roll
     },
     rotate: (deg) => {
+      if (aim.active) return
       // L'image tourne avec les doigts, par degré entier (tonneau positif = image tournée dans le sens
       // horaire, comme un angle positif des doigts à l'écran).
       setRoll(Math.round(rollFrom + deg))
@@ -735,6 +743,41 @@ export function setupSkyView(el: SkyElements, onClose: (observer: Observer) => v
     panEnd: () => stopWalking(),
     doubleTap: () => aimAtPole()
   }, () => state.inertia)
+
+  // --- Viser avec le téléphone : la vue (azimut, hauteur, tonneau) suit l'appareil ---
+  const aim = setupDeviceAim(
+    (v) => {
+      // Continuité de l'azimut, pour ne pas faire un tour complet en passant par le nord.
+      let az = v.azimuth
+      while (az - state.azimuth > 180) az -= 360
+      while (state.azimuth - az > 180) az += 360
+      state.azimuth = az
+      state.altitude = Math.max(-30, Math.min(90, v.altitude))
+      state.roll = Math.round(Math.max(-90, Math.min(90, v.roll)) * 2) / 2
+      draw()
+    },
+    () => {
+      showAim()
+      el.terrain.textContent = 'Boussole indisponible sur cet appareil : visez au doigt.'
+      el.terrain.dataset.tone = 'error'
+    },
+    () => franceDeclination(state.observer.lon)
+  )
+  function showAim(): void {
+    el.aim.setAttribute('aria-pressed', String(aim.active))
+    el.aim.classList.toggle('sky-btn-accent', aim.active)
+  }
+  // Viser le pôle ou la Lune reprend la main sur le téléphone.
+  for (const b of [el.pole, el.moon]) b.addEventListener('click', () => {
+    aim.stop()
+    showAim()
+  })
+  el.aim.addEventListener('click', () => {
+    if (aim.active) aim.stop()
+    else aim.start()
+    showAim()
+    syncInputs()
+  })
 
   // --- Confort : mode nuit rouge, écran allumé (téléphone), inertie du regard ---
   function applyComfort(): void {

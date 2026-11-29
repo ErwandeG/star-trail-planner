@@ -9,6 +9,8 @@ import { setupSearch } from './ui/search'
 import { setupSkyView, type Observer } from './ui/sky/skyView'
 import { setupSidebar } from './ui/sidebar'
 import { cacheClear, cacheStats } from './services/cache'
+import { prepareZone } from './services/offlineZone'
+import { loadPreferences } from './services/storage'
 import { platform } from './platform'
 import { setupPhoneLayout } from './ui/mobile/phoneLayout'
 
@@ -29,7 +31,6 @@ mapHint.textContent = HINT
 byId('open-sky-hint').textContent = platform.touch
   ? 'À la nuit choisie dans le calendrier. Touchez deux fois la carte pour un autre point.'
   : 'À la nuit choisie dans le calendrier. Double-cliquez sur la carte pour un autre point.'
-// Export de l'image : pas encore sur Android (il viendra avec le partage).
 byId('sky-export').hidden = !platform.canExportImage
 
 function showCurrent(place: Place): void {
@@ -62,6 +63,7 @@ const sky = setupSkyView(
     back: byId('sky-back'),
     pole: byId('sky-pole'),
     moon: byId('sky-moon'),
+    aim: byId('sky-aim'),
     exportButton: byId('sky-export'),
     place: byId('sky-place'),
     coords: byId('sky-coords'),
@@ -265,6 +267,44 @@ const placeMap = createMap(
     if (place) openSky({ lat: place.lat, lon: place.lon, label: place.label }, calendar.selectedNight())
   }
 )
+
+// --- Préparer le lieu de calcul pour le terrain (sans réseau sur place) ---
+const prepareButton = byId<HTMLButtonElement>('prepare-offline')
+const prepareStatus = byId('prepare-status')
+prepareButton.addEventListener('click', async () => {
+  prepareButton.disabled = true
+  delete prepareStatus.dataset.tone
+  const place = currentPlace
+  try {
+    // Réglages de la vue 3D enregistrés : rayon, bâtiments HD, arbres, relief lointain.
+    const bytes = await prepareZone(place.lat, place.lon, loadPreferences(), (text) => (prepareStatus.textContent = text))
+    prepareStatus.textContent = `Prêt pour le terrain : ${place.label} (${formatBytes(bytes)} ajoutés au cache).`
+  } catch (e) {
+    prepareStatus.textContent = `Préparation impossible : ${(e as Error).message}`
+    prepareStatus.dataset.tone = 'error'
+  } finally {
+    prepareButton.disabled = false
+  }
+})
+
+// --- Je suis ici (téléphone) : la position GPS devient le point de vue et le lieu de calcul ---
+const locateButton = byId<HTMLButtonElement>('locate')
+locateButton.hidden = !platform.canLocate
+locateButton.addEventListener('click', async () => {
+  locateButton.disabled = true
+  flashHint('Recherche de votre position…', 'info')
+  try {
+    const { lat, lon, accuracyM } = await platform.locate()
+    placeMap.showPlace({ label: 'Ma position', lat, lon, kind: 'point' })
+    lastPick = pickPoint(lat, lon)
+    const place = await lastPick
+    if (place) flashHint(`Position trouvée (à ${Math.round(accuracyM)} m près).`, 'info')
+  } catch (e) {
+    flashHint((e as Error).message, 'error')
+  } finally {
+    locateButton.disabled = false
+  }
+})
 
 // --- Recherche ---
 setupSearch(

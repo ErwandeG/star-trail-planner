@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://data.geopf.fr; connect-src 'self' https://api.open-meteo.com https://data.geopf.fr https://data.strasbourg.eu https://s3.eu-west-2.wasabisys.com"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://data.geopf.fr; connect-src 'self' https://api.open-meteo.com https://data.geopf.fr https://data.strasbourg.eu https://s3.eu-west-2.wasabisys.com"
     />
     <title>Star Trail Planner</title>
   </head>
@@ -54,6 +54,8 @@
           <p id="current-meta" class="current-meta"></p>
           <button id="open-sky" class="detail-action" type="button">Voir le ciel depuis le lieu de calcul</button>
           <p id="open-sky-hint" class="detail-hint">À la nuit choisie dans le calendrier. Double-cliquez sur la carte pour un autre point.</p>
+          <button id="prepare-offline" class="secondary-action" type="button">Préparer ce lieu pour le terrain</button>
+          <p id="prepare-status" class="detail-hint" role="status">Télécharge la carte, les bâtiments, le relief et la météo de ce lieu pour s’en servir sans réseau.</p>
         </section>
 
         <section class="calendar" aria-labelledby="calendar-title">
@@ -264,6 +266,7 @@
       <main class="main">
         <div id="map" class="map" aria-label="Carte"></div>
         <div id="map-search" class="map-search phone-only"></div>
+        <button id="locate" class="map-locate phone-only" type="button">📍 Je suis ici</button>
         <p id="map-hint" class="map-hint">Cliquez pour choisir le point · double-cliquez pour voir le ciel en 3D.</p>
 
         <section id="sky" class="sky" hidden aria-label="Vue du ciel à hauteur d’homme">
@@ -278,6 +281,7 @@
             <button id="sky-export" class="sky-btn" type="button" title="Enregistrer l’image du cadre avec le lieu, l’heure et les réglages"><span class="label-long">Exporter l’image</span><span class="label-short">Image</span></button>
             <button id="sky-moon" class="sky-btn" type="button" aria-label="Viser la Lune"><span class="label-long">Viser la Lune</span><span class="label-short">Lune</span></button>
             <button id="sky-pole" class="sky-btn sky-btn-accent" type="button" aria-label="Viser le pôle"><span class="label-long">Viser le pôle</span><span class="label-short">Pôle</span></button>
+            <button id="sky-aim" class="sky-btn phone-only" type="button" aria-pressed="false" title="La vue suit le téléphone : visez à travers l’objectif arrière"><span class="label-long">Viser avec le téléphone</span><span class="label-short">Viser</span></button>
             <button id="sky-settings" class="sky-btn phone-only" type="button" aria-expanded="false">Réglages</button>
           </header>
 

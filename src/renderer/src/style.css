@@ -1827,3 +1827,55 @@ html.night-red::after {
   mix-blend-mode: multiply;
   pointer-events: none;
 }
+
+/* « Je suis ici » : en bas à droite de la carte, au-dessus du message. */
+.map-locate {
+  position: absolute;
+  right: 12px;
+  bottom: 96px;
+  z-index: 1001;
+  min-height: 44px;
+  padding: 8px 14px;
+  font: inherit;
+  font-weight: 600;
+  color: var(--accent-text);
+  background: var(--accent);
+  border: none;
+  border-radius: 22px;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.3);
+}
+
+.map-locate:disabled {
+  opacity: 0.6;
+}
+
+html.phone .map[hidden] ~ .map-locate {
+  display: none;
+}
+
+/* Action secondaire du panneau (préparer pour le terrain). */
+.secondary-action {
+  width: 100%;
+  margin-top: 10px;
+  padding: 7px 10px;
+  font: inherit;
+  font-weight: 600;
+  color: var(--accent);
+  background: transparent;
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.secondary-action:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+html.phone .secondary-action {
+  min-height: 44px;
+}
+
+#prepare-status[data-tone='error'] {
+  color: var(--error);
+}

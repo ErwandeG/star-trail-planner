@@ -27,3 +27,19 @@ allprojects {
 task clean(type: Delete) {
     delete rootProject.buildDir
 }
+
+// Les plugins Capacitor (géolocalisation, fichiers, partage) demandent une chaîne Java 21, absente de la
+// machine : on les compile avec le JDK d'Android Studio (25), en produisant toujours du code Java 21.
+subprojects { p ->
+    p.afterEvaluate {
+        def kotlinExt = p.extensions.findByName('kotlin')
+        if (kotlinExt != null) {
+            kotlinExt.jvmToolchain { languageVersion = JavaLanguageVersion.of(25) }
+            p.tasks.matching { it.class.name.contains('KotlinCompile') }.configureEach {
+                // (classe JvmTarget du plugin Kotlin, absente du script racine : prise sur la valeur actuelle)
+                def target = compilerOptions.jvmTarget
+                target.set(Enum.valueOf(target.get().getClass(), 'JVM_21'))
+            }
+        }
+    }
+}

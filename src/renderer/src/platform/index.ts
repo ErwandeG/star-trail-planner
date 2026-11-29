@@ -10,8 +10,10 @@ export interface Platform {
   readonly kind: 'desktop' | 'android'
   /** Écran tactile comme pointeur principal : textes « touchez » plutôt que « cliquez ». */
   readonly touch: boolean
-  /** L'image du cadre peut être enregistrée (sur Android : avec le partage, au jalon 4). */
+  /** L'image du cadre peut être enregistrée ou partagée. */
   readonly canExportImage: boolean
+  /** Enregistre (ordinateur) ou partage (téléphone : galerie, messagerie…) une image PNG. */
+  saveImage(canvas: HTMLCanvasElement, fileName: string): Promise<void>
   /**
    * Bouton retour du système. Le gestionnaire renvoie true s'il a fait quelque chose (fermer un tiroir,
    * revenir à la carte) ; sinon l'app se ferme. Sans effet sur ordinateur.
@@ -19,6 +21,13 @@ export interface Platform {
   onBack(handler: () => boolean): void
   /** Écran maintenu allumé (téléphone) ; sans effet sur ordinateur. */
   keepAwake(on: boolean): void
+  /** Position GPS disponible (« Je suis ici »). */
+  readonly canLocate: boolean
+  /**
+   * Position actuelle. La permission est demandée à ce moment-là seulement, jamais en arrière-plan.
+   * Échec : une erreur avec un message à afficher tel quel.
+   */
+  locate(): Promise<{ lat: number; lon: number; accuracyM: number }>
 }
 
 export const platform: Platform = Capacitor.getPlatform() === 'android' ? androidPlatform() : desktopPlatform()

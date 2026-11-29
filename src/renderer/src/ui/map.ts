@@ -9,12 +9,38 @@ import {
   onLightPollutionChange,
   setLightPollutionOn
 } from '../services/lightPollutionMap'
+import { fetchCached } from '../services/cache'
+import { PLAN_IGN_URL } from '../services/mapTiles'
 
-/** Plan IGN v2, servi par la Géoplateforme en WMTS (gratuit, sans clé). */
-export const PLAN_IGN_URL =
-  'https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0' +
-  '&LAYER=GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2&STYLE=normal&TILEMATRIXSET=PM' +
-  '&FORMAT=image/png&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}'
+/**
+ * Couche Plan IGN dont les tuiles passent par le cache disque : une zone déjà vue (ou préparée pour le
+ * terrain) reste lisible sans réseau.
+ */
+export function cachedPlanLayer(options: L.TileLayerOptions): L.TileLayer {
+  const Layer = L.TileLayer.extend({
+    createTile(this: L.TileLayer, coords: L.Coords, done: L.DoneCallback): HTMLElement {
+      const img = document.createElement('img')
+      img.alt = ''
+      img.setAttribute('role', 'presentation')
+      fetchCached(this.getTileUrl(coords), 15_000)
+        .then((buf) => {
+          const url = URL.createObjectURL(new Blob([buf], { type: 'image/png' }))
+          img.onload = () => {
+            URL.revokeObjectURL(url)
+            done(undefined, img)
+          }
+          img.onerror = () => {
+            URL.revokeObjectURL(url)
+            done(new Error('Tuile illisible'), img)
+          }
+          img.src = url
+        })
+        .catch((e: Error) => done(e, img))
+      return img
+    }
+  })
+  return new (Layer as unknown as new (url: string, o: L.TileLayerOptions) => L.TileLayer)(PLAN_IGN_URL, options)
+}
 
 export interface PlaceMap {
   showPlace(place: Place): void
@@ -44,7 +70,7 @@ export function createMap(
     doubleClickZoom: false
   })
 
-  L.tileLayer(PLAN_IGN_URL, {
+  cachedPlanLayer({
     maxZoom: 19,
     tileSize: 256,
     attribution:
