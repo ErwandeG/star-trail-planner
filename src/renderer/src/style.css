@@ -1461,3 +1461,248 @@ body {
     background-position: -100% 0;
   }
 }
+
+/* ===================================================================================================
+   Téléphone (classe `phone` sur <html>, voir ui/mobile/phoneLayout.ts) : onglets en bas, réglages de la
+   vue 3D dans un tiroir. Rien ici ne s'applique sur ordinateur.
+   =================================================================================================== */
+
+html:not(.phone) .phone-only {
+  display: none !important;
+}
+
+html.phone body {
+  font-size: 15px;
+}
+
+html.phone .app {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  height: 100dvh;
+}
+
+html.phone .app > .panel,
+html.phone .app > .main {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+html.phone .app > .panel-resizer,
+html.phone .app-title,
+html.phone .panel-tabs {
+  display: none;
+}
+
+html.phone .main {
+  height: auto;
+  min-height: 0;
+}
+
+/* Onglet Carte : la carte seule. */
+html.phone[data-tab='map'] .app > .panel {
+  display: none;
+}
+
+/* Onglet Calendrier : le panneau en plein écran. */
+html.phone[data-tab='calendar'] .app > .main {
+  display: none;
+}
+
+html.phone[data-tab='calendar'] .app > .panel {
+  display: flex;
+  padding: 16px;
+  border-right: none;
+}
+
+/* Onglet Ciel : la vue 3D ; les réglages dans un tiroir sombre qui monte depuis le bas. */
+html.phone[data-tab='sky'] .app > .panel {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 1000;
+  display: flex;
+  /* La vue 3D reste visible au-dessus : on voit l'effet des réglages. */
+  max-height: 60dvh;
+  padding: 0 14px 16px;
+  color: #e6e9ed;
+  background: #0b1120;
+  border-top: 1px solid #334155;
+  border-right: none;
+  border-radius: 16px 16px 0 0;
+  box-shadow: 0 -8px 24px rgb(0 0 0 / 0.45);
+  transform: translateY(105%);
+  visibility: hidden;
+  transition:
+    transform 0.2s ease,
+    visibility 0.2s;
+}
+
+html.phone.sheet-open[data-tab='sky'] .app > .panel {
+  transform: none;
+  visibility: visible;
+}
+
+html.phone:not([data-tab='sky']) .sheet-head {
+  display: none !important;
+}
+
+.sheet-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 -14px;
+  padding: 14px 14px 10px;
+  background: #0b1120;
+}
+
+.sheet-grip {
+  position: absolute;
+  top: 5px;
+  left: 50%;
+  width: 40px;
+  height: 4px;
+  background: #475569;
+  border-radius: 2px;
+  transform: translateX(-50%);
+}
+
+.sheet-close {
+  min-height: 40px;
+  padding: 6px 14px;
+  font: inherit;
+  color: #e6e9ed;
+  background: #1e293b;
+  border: 1px solid #334155;
+  border-radius: 8px;
+}
+
+/* Onglets en bas de l'écran. */
+.phone-tabs {
+  display: flex;
+  grid-column: 1;
+  grid-row: 2;
+  background: var(--panel);
+  border-top: 1px solid var(--border);
+}
+
+.phone-tabs button {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 56px;
+  font: inherit;
+  font-size: 12px;
+  color: var(--muted);
+  background: none;
+  border: none;
+}
+
+.phone-tabs button span {
+  font-size: 20px;
+  line-height: 1;
+}
+
+.phone-tabs button[aria-selected='true'] {
+  font-weight: 600;
+  color: var(--accent);
+}
+
+/* Carte : le message en bas, loin des boutons de zoom et de la pollution lumineuse. */
+html.phone .map-hint {
+  top: auto;
+  right: 12px;
+  bottom: 30px;
+  left: 12px;
+  text-align: center;
+  transform: none;
+}
+
+/* Vue 3D : barre compacte, pas d'aide clavier ni de bouton « Carte » (les onglets en tiennent lieu). */
+html.phone .sky {
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+
+html.phone #sky-back,
+html.phone #sky-coords,
+html.phone .sky-keys {
+  display: none;
+}
+
+html.phone .sky-bar {
+  gap: 6px;
+  padding: 8px 10px;
+}
+
+html.phone .sky-title {
+  flex-basis: 100%;
+}
+
+html.phone .sky-bar .sky-btn {
+  flex: 1 1 auto;
+}
+
+html.phone .sky-stage {
+  min-height: 0;
+}
+
+html.phone .minimap {
+  right: 8px;
+  bottom: 8px;
+  width: min(220px, 55vw);
+}
+
+html.phone .minimap-map {
+  height: 170px;
+}
+
+/* Cibles tactiles d'au moins 44 px, textes lisibles sans zoom. */
+html.phone .sky-btn,
+html.phone .search-button,
+html.phone .search-input,
+html.phone .seg button,
+html.phone .cal-nav,
+html.phone .cal-today,
+html.phone .detail-action,
+html.phone .minimap-head,
+html.phone select,
+html.phone input[type='date'],
+html.phone input[type='time'],
+html.phone .num {
+  min-height: 44px;
+  font-size: 15px;
+}
+
+html.phone input[type='range'] {
+  height: 36px;
+}
+
+html.phone .switch {
+  width: 52px;
+  height: 30px;
+}
+
+html.phone .switch-knob {
+  width: 24px;
+  height: 24px;
+}
+
+html.phone .switch[aria-checked='true'] .switch-knob {
+  transform: translateX(22px);
+}
+
+html.phone .help {
+  width: 26px;
+  height: 26px;
+  font-size: 13px;
+}
+
+html.phone .group legend {
+  font-size: 12px;
+}

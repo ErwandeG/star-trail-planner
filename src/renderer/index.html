@@ -2,6 +2,7 @@
 <html lang="fr">
   <head>
     <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://data.geopf.fr; connect-src 'self' https://api.open-meteo.com https://data.geopf.fr https://data.strasbourg.eu https://s3.eu-west-2.wasabisys.com"
@@ -12,6 +13,13 @@
     <div class="app">
       <aside class="panel">
         <h1 class="app-title">Star Trail Planner</h1>
+
+        <!-- Téléphone : en-tête du tiroir des réglages de la vue 3D. -->
+        <div class="sheet-head phone-only">
+          <span class="sheet-grip" aria-hidden="true"></span>
+          <strong>Réglages</strong>
+          <button id="sheet-close" class="sheet-close" type="button">Fermer</button>
+        </div>
 
         <div id="panel-tabs" class="panel-tabs" role="tablist" hidden>
           <button id="tab-place" type="button" role="tab" aria-selected="true" aria-controls="pane-place">Lieu et calendrier</button>
@@ -42,7 +50,7 @@
           <p id="current-label" class="current-label"></p>
           <p id="current-meta" class="current-meta"></p>
           <button id="open-sky" class="detail-action" type="button">Voir le ciel depuis le lieu de calcul</button>
-          <p class="detail-hint">À la nuit choisie dans le calendrier. Double-cliquez sur la carte pour un autre point.</p>
+          <p id="open-sky-hint" class="detail-hint">À la nuit choisie dans le calendrier. Double-cliquez sur la carte pour un autre point.</p>
         </section>
 
         <section class="calendar" aria-labelledby="calendar-title">
@@ -242,6 +250,7 @@
             <button id="sky-export" class="sky-btn" type="button" title="Enregistrer l’image du cadre avec le lieu, l’heure et les réglages">Exporter l’image</button>
             <button id="sky-moon" class="sky-btn" type="button">Viser la Lune</button>
             <button id="sky-pole" class="sky-btn sky-btn-accent" type="button">Viser le pôle</button>
+            <button id="sky-settings" class="sky-btn phone-only" type="button" aria-expanded="false">Réglages</button>
           </header>
 
           <div id="sky-stage" class="sky-stage">
@@ -271,6 +280,13 @@
 
         </section>
       </main>
+
+      <!-- Téléphone : onglets en bas de l'écran (masqués sur ordinateur). -->
+      <nav id="phone-tabs" class="phone-tabs" role="tablist" aria-label="Sections" hidden>
+        <button id="phone-tab-map" type="button" role="tab" aria-selected="true"><span aria-hidden="true">🗺️</span>Carte</button>
+        <button id="phone-tab-calendar" type="button" role="tab" aria-selected="false"><span aria-hidden="true">📅</span>Calendrier</button>
+        <button id="phone-tab-sky" type="button" role="tab" aria-selected="false"><span aria-hidden="true">✨</span>Ciel</button>
+      </nav>
     </div>
     <script type="module" src="./src/main.ts"></script>
   </body>

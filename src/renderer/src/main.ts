@@ -9,6 +9,8 @@ import { setupSearch } from './ui/search'
 import { setupSkyView, type Observer } from './ui/sky/skyView'
 import { setupSidebar } from './ui/sidebar'
 import { cacheClear, cacheStats } from './services/cache'
+import { platform } from './platform'
+import { setupPhoneLayout } from './ui/mobile/phoneLayout'
 
 function byId<T extends HTMLElement>(id: string): T {
   const el = document.getElementById(id)
@@ -20,7 +22,15 @@ const currentLabel = byId<HTMLParagraphElement>('current-label')
 const currentMeta = byId<HTMLParagraphElement>('current-meta')
 const mapEl = byId('map')
 const mapHint = byId('map-hint')
-const HINT = 'Cliquez pour choisir le point · double-cliquez pour voir le ciel en 3D.'
+const HINT = platform.touch
+  ? 'Touchez pour choisir le point · touchez deux fois pour voir le ciel en 3D.'
+  : 'Cliquez pour choisir le point · double-cliquez pour voir le ciel en 3D.'
+mapHint.textContent = HINT
+byId('open-sky-hint').textContent = platform.touch
+  ? 'À la nuit choisie dans le calendrier. Touchez deux fois la carte pour un autre point.'
+  : 'À la nuit choisie dans le calendrier. Double-cliquez sur la carte pour un autre point.'
+// Export de l'image : pas encore sur Android (il viendra avec le partage).
+byId('sky-export').hidden = !platform.canExportImage
 
 function showCurrent(place: Place): void {
   currentLabel.textContent = place.label
@@ -103,6 +113,8 @@ const sky = setupSkyView(
     panelSummary: byId('sky-panel-summary')
   },
   (observer) => {
+    skyOpen = false
+    phone.show(phone.current === 'sky' ? 'map' : phone.current)
     mapEl.hidden = false
     mapHint.hidden = false
     sidebar.setSkyMode(false)
@@ -128,7 +140,10 @@ byId('cache-clear').addEventListener('click', async () => {
 })
 byId('tab-settings').addEventListener('click', () => void showCacheSize())
 
+let skyOpen = false
 function openSky(observer: Observer, night: CalendarDay): void {
+  skyOpen = true
+  phone.show('sky')
   void showCacheSize()
   mapEl.hidden = true
   mapHint.hidden = true
@@ -150,9 +165,45 @@ const calendar = setupCalendar(
 )
 
 // Bouton sous le lieu de calcul : vue 3D depuis ce lieu, à la nuit choisie dans le calendrier.
-byId('open-sky').addEventListener('click', () =>
+const openSkyHere = () =>
   openSky({ lat: currentPlace.lat, lon: currentPlace.lon, label: currentPlace.label }, calendar.selectedNight())
+byId('open-sky').addEventListener('click', openSkyHere)
+const closeSky = () => byId('sky-back').click()
+
+// --- Téléphone : onglets Carte / Calendrier / Ciel en bas de l'écran ---
+// L'onglet Ciel ouvre la vue 3D depuis le lieu de calcul ; quitter cet onglet referme la vue.
+const phone = setupPhoneLayout(
+  {
+    root: document.documentElement,
+    tabBar: byId('phone-tabs'),
+    tabs: { map: byId('phone-tab-map'), calendar: byId('phone-tab-calendar'), sky: byId('phone-tab-sky') },
+    openSheet: byId('sky-settings'),
+    closeSheet: byId('sheet-close')
+  },
+  (tab) => {
+    if (tab === 'sky') {
+      if (skyOpen) phone.show('sky')
+      else openSkyHere()
+      return
+    }
+    if (skyOpen) closeSky()
+    phone.show(tab)
+  }
 )
+
+// Bouton retour (Android) : tiroir, puis vue 3D, puis onglet Carte ; sinon l'app se ferme.
+platform.onBack(() => {
+  if (phone.closeSheet()) return true
+  if (skyOpen) {
+    closeSky()
+    return true
+  }
+  if (phone.isPhone() && phone.current !== 'map') {
+    phone.show('map')
+    return true
+  }
+  return false
+})
 
 // --- Carte : un clic ouvre la vue depuis ce point ---
 let hintTimer: ReturnType<typeof setTimeout> | undefined
