@@ -13,7 +13,9 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "dist": "electron-vite build && electron-builder --win --x64",
-    "dist:linux": "electron-vite build && electron-builder --linux AppImage deb --x64 --publish never"
+    "dist:linux": "electron-vite build && electron-builder --linux AppImage deb --x64 --publish never",
+    "android:debug": "node scripts/android-build.mjs debug",
+    "android:apk": "node scripts/android-build.mjs release"
   },
   "author": "ErwandeG",
   "homepage": "https://github.com/ErwandeG/star-trail-planner",
@@ -60,11 +62,14 @@
     }
   },
   "dependencies": {
+    "@capacitor/core": "8.6.2",
     "astronomy-engine": "2.1.19",
     "leaflet": "1.9.4",
     "three": "0.187.0"
   },
   "devDependencies": {
+    "@capacitor/android": "8.6.2",
+    "@capacitor/cli": "8.6.2",
     "@types/leaflet": "1.9.22",
     "@types/node": "24.19.2",
     "@types/three": "0.187.0",
