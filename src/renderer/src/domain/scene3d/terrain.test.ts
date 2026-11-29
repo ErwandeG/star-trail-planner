@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import type { Building } from './geo/buildings'
-import { toLambert93 } from './geo/lambert93'
-import { SurfaceKind, buildTerrain, gridResFor, sceneExtent, type ElevationGrid } from './terrain'
+import type { Building } from '../geo/buildings'
+import { toLambert93 } from '../geo/lambert93'
+import type { ElevationGrid } from './elevationGrid'
+import { SurfaceKind } from './surface'
+import { buildTerrain, gridResFor, sceneExtent } from './terrain'
 
 const LAT = 48.5834
 const LON = 7.7458
@@ -157,7 +159,7 @@ describe('zone chargée', () => {
 
 describe('arêtes des bâtiments HD', () => {
   it('souligne les 12 arêtes d’un cube, pas les diagonales de ses faces', async () => {
-    const { featureEdges } = await import('./terrain')
+    const { featureEdges } = await import('./hdGeometry')
     // Cube de 10 m, chaque face en deux triangles (orientations volontairement mélangées).
     const c = (x: number, y: number, z: number) => [x * 10, y * 10, z * 10]
     const quad = (a: number[], b: number[], cc: number[], d: number[]) => [...a, ...b, ...cc, ...a, ...cc, ...d]
@@ -208,7 +210,7 @@ describe('sol simplifié sans fissure', () => {
       for (let c = 0; c < cols; c++) values[r * cols + c] = 150 + (r > 20 && r < 30 && c > 25 && c < 40 ? 0.3 * Math.sin(r * c) : 0)
     // Vraies coordonnées Lambert (Strasbourg) : le repère local y est à l'échelle 1.
     const grid = { minX: 1_050_000, maxY: 6_840_064, res: 1, cols, rows: cols, values }
-    const { fromLambert93 } = await import('./geo/lambert93')
+    const { fromLambert93 } = await import('../geo/lambert93')
     const g0 = fromLambert93(1_050_032, 6_840_032)
     const mesh = buildTerrain({ x: 1_050_032, y: 6_840_032, lat: g0.lat, lon: g0.lon }, grid, grid, [], 30)
     // Arêtes utilisées par un seul triangle : seulement le pourtour de la grille (4 × 63 m).
@@ -236,8 +238,8 @@ describe('sol simplifié sans fissure', () => {
 describe('passage Lambert 93 → repère local', () => {
   it('reste à quelques centimètres de la projection exacte à 700 m', async () => {
     const { affineLambertToLocal } = await import('./terrain')
-    const { fromLambert93, toLambert93 } = await import('./geo/lambert93')
-    const { localFrame, toLocal } = await import('./geo/local')
+    const { fromLambert93, toLambert93 } = await import('../geo/lambert93')
+    const { localFrame, toLocal } = await import('../geo/local')
     const o = toLambert93(48.5818, 7.7509)
     const frame = localFrame(48.5818, 7.7509)
     const affine = affineLambertToLocal(frame, o.x, o.y)
@@ -252,7 +254,7 @@ describe('passage Lambert 93 → repère local', () => {
 
 describe('niveau de détail', () => {
   it('réduit la grille de moitié en moyennant, sans compter les trous', async () => {
-    const { downsample } = await import('./terrain')
+    const { downsample } = await import('./elevationGrid')
     const values = Float32Array.from([1, 3, 10, Number.NaN, 5, 7, Number.NaN, Number.NaN])
     const g = downsample({ minX: 0, maxY: 2, res: 0.5, cols: 4, rows: 2, values })
     expect(g).toMatchObject({ res: 1, cols: 2, rows: 1 })

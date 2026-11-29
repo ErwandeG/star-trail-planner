@@ -1,7 +1,3 @@
-import { quadLevels, quadTriangulate, type QuadGrid } from './quadMesh'
-import { TOLERANCE_PER_M } from './lod'
-import { fallbackHeight, type Building, type Ring } from './geo/buildings'
-
 /**
  * Bâtiments reconstruits « niveau 2 » : murs verticaux extrudés des emprises BD TOPO,
  * toits issus du LiDAR (MNS) découpés exactement au contour de l'emprise.
@@ -9,16 +5,11 @@ import { fallbackHeight, type Building, type Ring } from './geo/buildings'
  * Grille : sommets aux centres des pixels LiDAR (x = minX + (c + 0,5) × res, y = maxY − (r + 0,5) × res).
  * Les toits et les murs sont coupés aux mêmes lignes de grille, donc se raccordent sans fente.
  */
-export interface Grid {
-  minX: number
-  maxY: number
-  res: number
-  cols: number
-  rows: number
-  values: Float32Array
-}
-
-export const BuildingPartKind = { Building: 1, Fallback: 3 } as const
+import { fallbackHeight, type Building, type Ring } from '../geo/buildings'
+import type { ElevationGrid } from './elevationGrid'
+import { TOLERANCE_PER_M } from './lod'
+import { quadLevels, quadTriangulate, type QuadGrid } from './quadMesh'
+import { SurfaceKind } from './surface'
 
 /**
  * Largeur (en pixels de 0,5 m) de la bande de bord dont la valeur LiDAR est remplacée.
@@ -135,7 +126,7 @@ export function fillCell(edges: readonly Edge[], x0: number, y0: number, x1: num
 export function buildBuildingGeometry(
   touched: readonly Building[],
   buildingAt: Int32Array,
-  mns: Grid,
+  mns: ElevationGrid,
   groundAltitude: (x: number, y: number) => number,
   toScene: ToScene,
   /** Position de l'œil (Lambert 93), pour simplifier davantage les toits lointains. */
@@ -208,11 +199,11 @@ export function buildBuildingGeometry(
     out.footprintCells += insideCount
     const missingShare = insideCount ? 1 - insideValues.length / insideCount : 1
     const fallback = insideCount === 0 || missingShare > MAX_MISSING_SHARE
-    let kind: number = BuildingPartKind.Building
+    let kind: number = SurfaceKind.Building
 
     if (fallback) {
       // Pas de LiDAR : toit plat à la hauteur BD TOPO (ou étages × 3 m, ou 10 m).
-      kind = BuildingPartKind.Fallback
+      kind = SurfaceKind.Fallback
       out.fallbackCells += insideCount
       const grounds: number[] = []
       for (const poly of building.polygons) for (const [x, y] of poly[0]) grounds.push(groundAltitude(x, y))

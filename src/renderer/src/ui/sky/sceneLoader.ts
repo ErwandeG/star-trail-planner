@@ -2,7 +2,7 @@
  * Chargements de la vue du ciel : volumes 3D (LiDAR, BD TOPO, bâtiments HD) autour du point,
  * puis relief lointain. Les réponses arrivées trop tard (autre point, autre réglage) sont ignorées.
  */
-import { EYE_HEIGHT_M, eyePosition, type WalkContext } from '../../domain/terrain'
+import { EYE_HEIGHT_M, eyePosition, type WalkContext } from '../../domain/scene3d/walk'
 import { describeFetchError } from '../../services/cache'
 import { loadReliefGrids } from '../../services/reliefService'
 import { loadTerrain } from '../../services/terrainService'

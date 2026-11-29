@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { edgesOf, fillCell } from './buildings3d'
-import type { Building } from './geo/buildings'
-import { toLambert93 } from './geo/lambert93'
-import { SurfaceKind, buildTerrain, type ElevationGrid } from './terrain'
+import type { Building } from '../geo/buildings'
+import { toLambert93 } from '../geo/lambert93'
+import type { ElevationGrid } from './elevationGrid'
+import { SurfaceKind } from './surface'
+import { buildTerrain } from './terrain'
 
 const LAT = 48.5834
 const LON = 7.7458

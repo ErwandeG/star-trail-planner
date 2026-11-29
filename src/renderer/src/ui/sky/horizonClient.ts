@@ -7,7 +7,7 @@ import {
   type HorizonParams,
   type HorizonProfile,
   type ReliefGrid
-} from '../../domain/horizon'
+} from '../../domain/scene3d/horizon'
 
 export interface HorizonResult {
   profile: HorizonProfile

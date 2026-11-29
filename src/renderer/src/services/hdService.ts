@@ -10,7 +10,7 @@ import {
   tileOrigin,
   type HdTileFrame,
   type ZipEntry
-} from '../domain/hdModel'
+} from '../domain/scene3d/hdModel'
 import { cacheGet, cachePut, fetchCached } from './cache'
 
 /** Catalogue des dalles de la maquette 3D 2022 (Eurométropole de Strasbourg, licence Etalab 2.0). */
