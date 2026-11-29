@@ -438,6 +438,11 @@ export function eyePosition(
 /** Sol plat : côté maximal d'un bloc fusionné (cellules) et écart toléré au plan. */
 const FLAT_BLOCK = 32
 const FLAT_TOLERANCE_M = 0.05
+/** Au-delà de cette distance (m), les cimes n'ont plus de dessous. */
+const TREE_UNDERSIDE_MAX_M = 60
+/** Dessus des cimes : 15 cm, plus 3 mm par mètre de distance (60 cm à 200 m, 1,5 m à 500 m). */
+const CROWN_TOLERANCE_M = 0.15
+const CROWN_TOLERANCE_PER_M = 0.003
 
 /** Bas des cimes : 40 % de la hauteur de l'arbre, au plus 5 m au-dessus du sol. */
 export function crownBottom(groundY: number, topY: number): number {
@@ -497,19 +502,12 @@ function assembleMesh(
   const groundOf = (i: number) => (extra[i] >= 0 ? extra[i] + 1 : i)
 
   const idx: number[] = []
-  const tri = (a: number, b: number, c: number) => {
-    const va = isVeg(a)
-    const vb = isVeg(b)
-    const vc = isVeg(c)
-    if (!va && !vb && !vc) {
-      idx.push(a, b, c)
-      return
-    }
-    // Sol sous les arbres.
-    idx.push(groundOf(a), groundOf(b), groundOf(c))
-    if (va && vb && vc) {
-      idx.push(a, b, c) // dessus de la cime
-      idx.push(bottomOf(a), bottomOf(c), bottomOf(b)) // dessous
+  // Arbres : dessous de cime seulement près de l'œil (au loin on ne le voit pas, l'intérieur du dessus,
+  // de la même couleur, en tient lieu), côtés au bord de la cime. Le dessus est simplifié plus bas, et le
+  // sol sous les arbres fait partie de la couche de sol.
+  const treeSides = (a: number, b: number, c: number, underside: boolean) => {
+    if (isVeg(a) && isVeg(b) && isVeg(c)) {
+      if (underside) idx.push(bottomOf(a), bottomOf(c), bottomOf(b)) // dessous
       return
     }
     // Bord de cime : côtés entre dessus et dessous sur les arêtes arbre-arbre.
@@ -517,18 +515,23 @@ function assembleMesh(
       if (isVeg(p) && isVeg(q)) idx.push(p, q, bottomOf(q), p, bottomOf(q), bottomOf(p))
     }
   }
-  // Sol plat : quadtree équilibré (voir quadMesh). Un bloc de sol (ni arbre, ni abords de façade) plan à
-  // 5 cm près ne coûte que 2 triangles ; le relief, les arbres et les abords gardent le pas fin.
-  const y = (r: number, c: number) => top[(r * cols + c) * 3 + 1]
+  // Couche de sol (sous les arbres compris) : quadtree équilibré (voir quadMesh). Un bloc plan à 5 cm
+  // près, plus 1 mm par mètre de distance, ne coûte que 2 triangles ; seuls les abords de façade gardent
+  // le pas fin. Sous un arbre, le sol est celui du MNT.
+  const groundVertex = (r: number, c: number) => groundOf(r * cols + c)
+  const groundHeight = (r: number, c: number) => {
+    const i = r * cols + c
+    return isVeg(i) ? groundRel[i] : top[i * 3 + 1]
+  }
   const groundCell = (r: number, c: number): boolean => {
     for (const i of [r * cols + c, r * cols + c + 1, (r + 1) * cols + c, (r + 1) * cols + c + 1])
-      if (kinds[i] !== SurfaceKind.Ground || lock?.[i]) return false
+      if ((kinds[i] !== SurfaceKind.Ground && kinds[i] !== SurfaceKind.Vegetation) || lock?.[i]) return false
     return true
   }
   // Tolérance croissante avec la distance à l'œil : l'écart reste de l'ordre d'un pixel à l'écran.
   const tolerance = (r: number, c: number, s: number) =>
     Math.max(FLAT_TOLERANCE_M, (distanceAt?.(r + s / 2, c + s / 2) ?? 0) * TOLERANCE_PER_M)
-  const grid: QuadGrid = { rows: rows - 1, cols: cols - 1, height: y, cellOk: groundCell, tolerance, maxSize: FLAT_BLOCK }
+  const grid: QuadGrid = { rows: rows - 1, cols: cols - 1, height: groundHeight, cellOk: groundCell, tolerance, maxSize: FLAT_BLOCK }
   // Cases cachées comptées par sommes cumulées : un bloc entier se teste en temps constant.
   const cw = cols - 1
   const hiddenSum = new Int32Array(rows * cols)
@@ -545,15 +548,45 @@ function assembleMesh(
   quadTriangulate(
     grid,
     quadLevels(grid),
-    (r, c) => r * cols + c,
+    groundVertex,
     (r, c) => {
       const a = r * cols + c
-      tri(a, a + cols, a + 1)
-      tri(a + 1, a + cols, a + cols + 1)
+      idx.push(groundOf(a), groundOf(a + cols), groundOf(a + 1), groundOf(a + 1), groundOf(a + cols), groundOf(a + cols + 1))
     },
     idx,
     isHidden
   )
+  // Dessus des cimes : même quadtree, avec une tolérance plus large (une cime est floue par nature).
+  const vegCell = (r: number, c: number) =>
+    isVeg(r * cols + c) && isVeg(r * cols + c + 1) && isVeg((r + 1) * cols + c) && isVeg((r + 1) * cols + c + 1)
+  const crownGrid: QuadGrid = {
+    rows: rows - 1,
+    cols: cw,
+    height: (r, c) => top[(r * cols + c) * 3 + 1],
+    cellOk: vegCell,
+    tolerance: (r, c, s) => Math.max(CROWN_TOLERANCE_M, (distanceAt?.(r + s / 2, c + s / 2) ?? 0) * CROWN_TOLERANCE_PER_M),
+    maxSize: 16
+  }
+  quadTriangulate(
+    crownGrid,
+    quadLevels(crownGrid),
+    (r, c) => r * cols + c,
+    (r, c) => {
+      const a = r * cols + c
+      if (isVeg(a) && isVeg(a + cols) && isVeg(a + 1)) idx.push(a, a + cols, a + 1)
+      if (isVeg(a + 1) && isVeg(a + cols) && isVeg(a + cols + 1)) idx.push(a + 1, a + cols, a + cols + 1)
+    },
+    idx
+  )
+  // Dessous et côtés des cimes, case par case.
+  for (let r = 0; r < rows - 1; r++)
+    for (let c = 0; c < cw; c++) {
+      const a = r * cols + c
+      if (!isVeg(a) && !isVeg(a + 1) && !isVeg(a + cols) && !isVeg(a + cols + 1)) continue
+      const underside = (distanceAt?.(r + 0.5, c + 0.5) ?? 0) <= TREE_UNDERSIDE_MAX_M
+      treeSides(a, a + cols, a + 1, underside)
+      treeSides(a + 1, a + cols, a + cols + 1, underside)
+    }
 
   return {
     positions,

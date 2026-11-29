@@ -79,8 +79,22 @@ describe('surface 3D', () => {
       if (Math.hypot(x, z) > 1) continue
       ;(t.kinds[i] === SurfaceKind.Ground ? ys.ground : ys.crown).push(t.positions[i * 3 + 1])
     }
-    // Sol sous l'arbre à −1,70 m de l'œil, bas de cime à 4 m du sol (au-dessus de l'œil).
-    expect(ys.ground.some((y) => Math.abs(y + 1.7) < 0.01)).toBe(true)
+    // Sol sous l'arbre à −1,70 m de l'œil (un triangle de sol passe sous l'œil, éventuellement grand :
+    // le sol plat sous l'arbre est simplifié), bas de cime à 4 m du sol (au-dessus de l'œil).
+    let groundBelow = false
+    for (let k = 0; k < t.indices.length; k += 3) {
+      const [a, b, c] = [t.indices[k], t.indices[k + 1], t.indices[k + 2]]
+      if (t.kinds[a] !== SurfaceKind.Ground || t.kinds[b] !== SurfaceKind.Ground || t.kinds[c] !== SurfaceKind.Ground) continue
+      const p = (v: number) => [t.positions[v * 3], t.positions[v * 3 + 2]]
+      const [pa, pb, pc] = [p(a), p(b), p(c)]
+      const side = (u: number[], v: number[]) => (v[0] - u[0]) * (0 - u[1]) - (v[1] - u[1]) * (0 - u[0])
+      const s1 = side(pa, pb)
+      const s2 = side(pb, pc)
+      const s3 = side(pc, pa)
+      const inside = (s1 >= 0 && s2 >= 0 && s3 >= 0) || (s1 <= 0 && s2 <= 0 && s3 <= 0)
+      if (inside && [a, b, c].every((v) => Math.abs(t.positions[v * 3 + 1] + 1.7) < 0.01)) groundBelow = true
+    }
+    expect(groundBelow).toBe(true)
     expect(Math.min(...ys.crown)).toBeCloseTo(4 - 1.7, 1)
   })
 
