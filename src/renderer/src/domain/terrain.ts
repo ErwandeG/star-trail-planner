@@ -16,6 +16,14 @@ export const GRID_RES_M = 0.5
  * Pas de grille selon le rayon : 0,5 m (pas natif du LiDAR HD) jusqu'à 150 m,
  * 1 m à 500 m pour garder un maillage affichable (~1,2 million de pixels au lieu de 5).
  */
+/**
+ * Niveau de détail : distance (m) au-delà de laquelle la scène est construite plus grossièrement
+ * (pas doublé, puis quadruplé au-delà du double). 200 m pour un rayon de 500 m ; rien en deçà de 80 m.
+ */
+export function lodFarFrom(radius: number): number {
+  return Math.max(80, radius * 0.4)
+}
+
 export function gridResFor(radius: number): number {
   return radius > 200 ? 1 : GRID_RES_M
 }
@@ -219,6 +227,47 @@ export function compactVertices(
   return out
 }
 
+/** Pour chaque cellule de la grille, l'indice du bâtiment qui la contient (−1 sinon). */
+function buildingIndex(buildings: readonly Building[], g: ElevationGrid): Int32Array {
+  const { cols, rows } = g
+  const at = new Int32Array(cols * rows).fill(-1)
+  buildings.forEach((b, k) => {
+    const bb = bbox(b)
+    const c0 = Math.max(0, Math.floor((bb.minX - g.minX) / g.res))
+    const c1 = Math.min(cols - 1, Math.ceil((bb.maxX - g.minX) / g.res))
+    const r0 = Math.max(0, Math.floor((g.maxY - bb.maxY) / g.res))
+    const r1 = Math.min(rows - 1, Math.ceil((g.maxY - bb.minY) / g.res))
+    for (let r = r0; r <= r1; r++)
+      for (let c = c0; c <= c1; c++) {
+        const x = g.minX + (c + 0.5) * g.res
+        const y = g.maxY - (r + 0.5) * g.res
+        if (at[r * cols + c] < 0 && contains(b, x, y)) at[r * cols + c] = k
+      }
+  })
+  return at
+}
+
+/** Grille deux fois plus grossière : moyenne des 4 cellules (sans les trous), pour les bâtiments lointains. */
+export function downsample(g: ElevationGrid): ElevationGrid {
+  const cols = Math.floor(g.cols / 2)
+  const rows = Math.floor(g.rows / 2)
+  const values = new Float32Array(cols * rows)
+  for (let r = 0; r < rows; r++)
+    for (let c = 0; c < cols; c++) {
+      let s = 0
+      let n = 0
+      for (const i of [2 * r * g.cols + 2 * c, 2 * r * g.cols + 2 * c + 1, (2 * r + 1) * g.cols + 2 * c, (2 * r + 1) * g.cols + 2 * c + 1]) {
+        const v = g.values[i]
+        if (!Number.isNaN(v)) {
+          s += v
+          n++
+        }
+      }
+      values[r * cols + c] = n ? s / n : Number.NaN
+    }
+  return { minX: g.minX, maxY: g.maxY, res: g.res * 2, cols, rows, values }
+}
+
 export function buildTerrain(
   observer: { x: number; y: number; lat: number; lon: number },
   mns: ElevationGrid,
@@ -251,20 +300,7 @@ export function buildTerrain(
 
   // Index des bâtiments par cellule, calculé une fois sur l'emprise de chacun :
   // indispensable à 150 m (jusqu'à ~700 000 cellules).
-  const buildingAt = new Int32Array(cols * rows).fill(-1)
-  touched.forEach((b, k) => {
-    const bb = bbox(b)
-    const c0 = Math.max(0, Math.floor((bb.minX - mns.minX) / mns.res))
-    const c1 = Math.min(cols - 1, Math.ceil((bb.maxX - mns.minX) / mns.res))
-    const r0 = Math.max(0, Math.floor((mns.maxY - bb.maxY) / mns.res))
-    const r1 = Math.min(rows - 1, Math.ceil((mns.maxY - bb.minY) / mns.res))
-    for (let r = r0; r <= r1; r++)
-      for (let c = c0; c <= c1; c++) {
-        const x = mns.minX + (c + 0.5) * mns.res
-        const y = mns.maxY - (r + 0.5) * mns.res
-        if (buildingAt[r * cols + c] < 0 && contains(b, x, y)) buildingAt[r * cols + c] = k
-      }
-  })
+  const buildingAt = buildingIndex(touched, mns)
 
   // Abords des bâtiments (1 m) : débords de toit et décalages entre LiDAR et emprise.
   // Le sol y reste au niveau du MNT, sinon ces pixels deviendraient de faux arbres collés aux façades.
@@ -317,8 +353,16 @@ export function buildTerrain(
   }
 
   // Pas fin gardé seulement autour des façades (ombres de contact) ; sous les bâtiments, le sol est caché.
+  // Au loin (niveau de détail), plus de pas fin imposé : l'ombre de contact ne s'y voit pas.
+  const far = lodFarFrom(radius)
   const lock = new Uint8Array(cols * rows)
-  for (let i = 0; i < lock.length; i++) lock[i] = nearBuilding[i] && buildingAt[i] < 0 ? 1 : 0
+  for (let r = 0; r < rows; r++)
+    for (let c = 0; c < cols; c++) {
+      const i = r * cols + c
+      const x = mns.minX + (c + 0.5) * mns.res
+      const y = mns.maxY - (r + 0.5) * mns.res
+      lock[i] = nearBuilding[i] && buildingAt[i] < 0 && Math.hypot(x - observer.x, y - observer.y) <= far ? 1 : 0
+    }
   // Sol caché : sommets à l'intérieur d'un bâtiment, loin de ses murs (voisins tous dans l'emprise).
   const deep = new Uint8Array(cols * rows)
   for (let r = 1; r < rows - 1; r++)
@@ -329,7 +373,12 @@ export function buildTerrain(
     }
   const distanceAt = (r: number, c: number) =>
     Math.hypot(mns.minX + (c + 0.5) * mns.res - observer.x, mns.maxY - (r + 0.5) * mns.res - observer.y)
-  const ground = assembleMesh(positions, kinds, groundRel, cols, rows, 0, 0, eyeAltitude, lock, deep, distanceAt)
+  // Niveau de détail : blocs d'au moins 2 cases au-delà de `far`, 4 cases au-delà de 2 × far.
+  const lodSize = (r: number, c: number) => {
+    const d = distanceAt(r, c)
+    return d > 2 * far ? 4 : d > far ? 2 : 1
+  }
+  const ground = assembleMesh(positions, kinds, groundRel, cols, rows, 0, 0, eyeAltitude, lock, deep, distanceAt, lodSize)
 
   // Bâtiments reconstruits : murs verticaux des emprises BD TOPO, toits LiDAR.
   const toScene = (x: number, y: number, h: number): [number, number, number] => {
@@ -339,8 +388,46 @@ export function buildTerrain(
   const groundAltitude = (x: number, y: number) => sample(mnt, x, y)
   const kept: Building[] = []
   const keptIndex = touched.map((b, k) => (replaced[k] ? -1 : kept.push(b) - 1))
-  const buildingAtKept = buildingAt.map((k) => (k >= 0 ? keptIndex[k] : -1))
-  const bld = buildBuildingGeometry(kept, buildingAtKept, mns, groundAltitude, toScene, observer)
+  // Niveau de détail : les bâtiments entièrement au-delà de `far` sont construits sur une grille deux
+  // fois plus grossière (toits, découpe des bords et des murs).
+  // Un bâtiment trop petit pour couvrir une cellule de la grille grossière reste sur la grille fine
+  // (sinon il deviendrait un volume de repli).
+  const coarse = downsample(mns)
+  const farCandidates = kept.map((b) => distanceToBuilding(b, observer.x, observer.y) > far)
+  const coarseAt = buildingIndex(kept.filter((_b, k) => farCandidates[k]), coarse)
+  const candidateIndex = kept.map((_b, k) => k).filter((k) => farCandidates[k])
+  const coarseCells = new Int32Array(kept.length)
+  for (let i = 0; i < coarseAt.length; i++) if (coarseAt[i] >= 0) coarseCells[candidateIndex[coarseAt[i]]]++
+  const isFar = kept.map((_b, k) => farCandidates[k] && coarseCells[k] > 0)
+  const near = kept.filter((_b, k) => !isFar[k])
+  const distant = kept.filter((_b, k) => isFar[k])
+  // Index grossier renuméroté pour les seuls bâtiments lointains retenus.
+  const distantIndex = new Int32Array(kept.length).fill(-1)
+  let distantCount = 0
+  kept.forEach((_b, k) => {
+    if (isFar[k]) distantIndex[k] = distantCount++
+  })
+  const coarseAtDistant = coarseAt.map((j) => (j >= 0 ? distantIndex[candidateIndex[j]] : -1))
+  const nearIndex = new Int32Array(kept.length).fill(-1)
+  let nearCount = 0
+  kept.forEach((_b, k) => {
+    if (!isFar[k]) nearIndex[k] = nearCount++
+  })
+  const buildingAtNear = buildingAt.map((k) => (k >= 0 && keptIndex[k] >= 0 ? nearIndex[keptIndex[k]] : -1))
+  const bld = buildBuildingGeometry(near, buildingAtNear, mns, groundAltitude, toScene, observer)
+  if (distant.length > 0) {
+    const farGeom = buildBuildingGeometry(distant, coarseAtDistant, coarse, groundAltitude, toScene, observer)
+    const n0 = bld.kinds.length
+    for (let i = 0; i < farGeom.positions.length; i++) bld.positions.push(farGeom.positions[i])
+    for (let i = 0; i < farGeom.kinds.length; i++) {
+      bld.kinds.push(farGeom.kinds[i])
+      bld.elevations.push(farGeom.elevations[i])
+    }
+    for (let i = 0; i < farGeom.indices.length; i++) bld.indices.push(farGeom.indices[i] + n0)
+    for (let i = 0; i < farGeom.lines.length; i++) bld.lines.push(farGeom.lines[i])
+    bld.fallbackCells += farGeom.fallbackCells * 4
+    bld.footprintCells += farGeom.footprintCells * 4
+  }
   const hdMesh = hd ? hdGeometry(hd, observer, radius, toScene, groundAltitude) : null
   if (hdMesh) {
     // Les triangles HD s'ajoutent aux bâtiments reconstruits restants (hors maquette).
@@ -469,7 +556,9 @@ function assembleMesh(
   /** Sommets cachés sous un bâtiment : les cases dont les 4 coins le sont ne sont pas construites. */
   hidden?: Uint8Array,
   /** Distance horizontale (m) entre le sommet (r, c) et l'œil, pour la tolérance de simplification. */
-  distanceAt?: (r: number, c: number) => number
+  distanceAt?: (r: number, c: number) => number,
+  /** Taille de bloc imposée au loin (niveau de détail), même si le bloc n'est pas plan. */
+  lodSize?: (r: number, c: number) => number
 ): TerrainMesh {
   const n = cols * rows
   const isVeg = (i: number) => kinds[i] === SurfaceKind.Vegetation
@@ -531,7 +620,15 @@ function assembleMesh(
   // Tolérance croissante avec la distance à l'œil : l'écart reste de l'ordre d'un pixel à l'écran.
   const tolerance = (r: number, c: number, s: number) =>
     Math.max(FLAT_TOLERANCE_M, (distanceAt?.(r + s / 2, c + s / 2) ?? 0) * TOLERANCE_PER_M)
-  const grid: QuadGrid = { rows: rows - 1, cols: cols - 1, height: groundHeight, cellOk: groundCell, tolerance, maxSize: FLAT_BLOCK }
+  const grid: QuadGrid = {
+    rows: rows - 1,
+    cols: cols - 1,
+    height: groundHeight,
+    cellOk: groundCell,
+    tolerance,
+    maxSize: FLAT_BLOCK,
+    forcedSize: lodSize
+  }
   // Cases cachées comptées par sommes cumulées : un bloc entier se teste en temps constant.
   const cw = cols - 1
   const hiddenSum = new Int32Array(rows * cols)
@@ -565,7 +662,8 @@ function assembleMesh(
     height: (r, c) => top[(r * cols + c) * 3 + 1],
     cellOk: vegCell,
     tolerance: (r, c, s) => Math.max(CROWN_TOLERANCE_M, (distanceAt?.(r + s / 2, c + s / 2) ?? 0) * CROWN_TOLERANCE_PER_M),
-    maxSize: 16
+    maxSize: 16,
+    forcedSize: lodSize
   }
   quadTriangulate(
     crownGrid,

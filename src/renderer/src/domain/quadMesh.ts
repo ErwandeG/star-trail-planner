@@ -20,6 +20,11 @@ export interface QuadGrid {
   tolerance: number | ((r: number, c: number, size: number) => number)
   /** Taille maximale d'un bloc, puissance de 2. */
   maxSize: number
+  /**
+   * Taille de bloc acceptée même si le bloc n'est pas plan (niveau de détail au loin : la grille est
+   * alors simplement sous-échantillonnée). 1 par défaut.
+   */
+  forcedSize?: (r: number, c: number) => number
 }
 
 /** Niveau (log2 de la taille du bloc) de chaque case. */
@@ -55,7 +60,13 @@ export function quadLevels(g: QuadGrid): Uint8Array {
   }
   const decide = (r: number, c: number, s: number, level: number): void => {
     if (r >= rows || c >= cols) return
-    if (s > 1 && r + s <= rows && c + s <= cols && allOk(r, c, s) && planar(r, c, s)) {
+    if (
+      s > 1 &&
+      r + s <= rows &&
+      c + s <= cols &&
+      allOk(r, c, s) &&
+      (s <= (g.forcedSize?.(r + s / 2, c + s / 2) ?? 1) || planar(r, c, s))
+    ) {
       setLevel(r, c, s, level)
       return
     }

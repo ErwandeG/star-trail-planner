@@ -249,3 +249,14 @@ describe('passage Lambert 93 → repère local', () => {
     }
   })
 })
+
+describe('niveau de détail', () => {
+  it('réduit la grille de moitié en moyennant, sans compter les trous', async () => {
+    const { downsample } = await import('./terrain')
+    const values = Float32Array.from([1, 3, 10, Number.NaN, 5, 7, Number.NaN, Number.NaN])
+    const g = downsample({ minX: 0, maxY: 2, res: 0.5, cols: 4, rows: 2, values })
+    expect(g).toMatchObject({ res: 1, cols: 2, rows: 1 })
+    expect(g.values[0]).toBeCloseTo(4)
+    expect(g.values[1]).toBeCloseTo(10)
+  })
+})
