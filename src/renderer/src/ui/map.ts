@@ -18,6 +18,8 @@ export const PLAN_IGN_URL =
 
 export interface PlaceMap {
   showPlace(place: Place): void
+  /** Déplace le point sans changer le zoom (retour de la vue 3D). */
+  movePoint(place: Place): void
 }
 
 export function createMap(
@@ -93,6 +95,13 @@ export function createMap(
       marker.setLatLng([place.lat, place.lon])
       marker.setTooltipContent(place.label)
       map.flyTo([place.lat, place.lon], zoomFor(place.kind), { duration: 0.8 })
+    },
+    movePoint(place) {
+      marker.setLatLng([place.lat, place.lon])
+      marker.setTooltipContent(place.label)
+      // La carte était cachée pendant la vue 3D : on lui redonne sa taille avant de la recentrer.
+      map.invalidateSize()
+      map.panTo([place.lat, place.lon], { animate: false })
     }
   }
 }

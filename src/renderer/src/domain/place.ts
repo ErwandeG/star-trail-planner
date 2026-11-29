@@ -9,7 +9,8 @@ export interface Place {
   context?: string
 }
 
-export type PlaceKind = 'housenumber' | 'street' | 'locality' | 'municipality'
+/** « point » : dernier emplacement du point de vue dans la vue 3D, au mètre près. */
+export type PlaceKind = 'housenumber' | 'street' | 'locality' | 'municipality' | 'point'
 
 export const DEFAULT_PLACE: Place = {
   label: 'Strasbourg',
@@ -43,6 +44,7 @@ export function isInMetropolitanBounds(lat: number, lon: number): boolean {
 export function zoomFor(kind: PlaceKind): number {
   switch (kind) {
     case 'housenumber':
+    case 'point':
       return 18
     case 'street':
       return 17
@@ -57,7 +59,8 @@ const KIND_LABELS: Record<PlaceKind, string> = {
   housenumber: 'Adresse',
   street: 'Rue',
   locality: 'Lieu-dit',
-  municipality: 'Commune'
+  municipality: 'Commune',
+  point: 'Point de vue'
 }
 
 export function kindLabel(kind: PlaceKind): string {

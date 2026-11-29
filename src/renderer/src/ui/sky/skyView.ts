@@ -125,7 +125,7 @@ export interface SkyView {
   open(observer: Observer, night: CalendarDay): void
 }
 
-export function setupSkyView(el: SkyElements, onClose: () => void): SkyView {
+export function setupSkyView(el: SkyElements, onClose: (observer: Observer) => void): SkyView {
   const scene = new SkyScene(el.canvas)
   const prefs = loadPreferences()
   const state = createSkyState(prefs, allStars.length)
@@ -638,7 +638,7 @@ export function setupSkyView(el: SkyElements, onClose: () => void): SkyView {
   })
   el.back.addEventListener('click', () => {
     el.root.hidden = true
-    onClose()
+    onClose(state.observer)
   })
   // Échap : retour à la carte (sauf dans un champ de saisie, où Échap annule la saisie).
   window.addEventListener('keydown', (e) => {

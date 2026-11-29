@@ -102,10 +102,17 @@ const sky = setupSkyView(
     panelToggle: byId('panel-toggle'),
     panelSummary: byId('sky-panel-summary')
   },
-  () => {
+  (observer) => {
     mapEl.hidden = false
     mapHint.hidden = false
     sidebar.setSkyMode(false)
+    // Le point de la carte reprend le dernier emplacement du point de vue en 3D.
+    const place: Place = { label: observer.label, lat: observer.lat, lon: observer.lon, kind: 'point' }
+    currentPlace = place
+    placeMap.movePoint(place)
+    showCurrent(place)
+    calendar.setPlace(place)
+    saveLastPlace(place)
   }
 )
 
