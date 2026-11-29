@@ -1798,6 +1798,29 @@ html.phone .sky-title {
   flex: 1 1 0;
 }
 
+/* Pas de nom de lieu sur téléphone : la place va aux boutons. La ligne d'état ne revient que pour
+   signaler une erreur (boussole indisponible, export impossible…). */
+html.phone .sky-title {
+  display: none;
+}
+
+html.phone .sky-title:has(#sky-terrain[data-tone='error']) {
+  display: flex;
+  flex-basis: 100%;
+}
+
+html.phone .sky-bar:has(#sky-terrain[data-tone='error']) {
+  flex-wrap: wrap;
+}
+
+html.phone #sky-terrain[data-tone='error'] {
+  white-space: normal;
+}
+
+html.phone #sky-place {
+  display: none;
+}
+
 html.phone .sky-title strong {
   font-size: 14px;
 }
@@ -1814,7 +1837,8 @@ html.phone .sky-summary {
 }
 
 html.phone .sky-bar .sky-btn {
-  flex: none;
+  /* Les boutons se partagent toute la largeur de la barre. */
+  flex: 1 1 auto;
   min-height: 38px;
   padding: 4px 10px;
   font-size: 14px;
