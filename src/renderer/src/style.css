@@ -4,45 +4,30 @@
 }
 
 :root {
-  --bg: #f6f7f9;
-  --panel: #ffffff;
-  --border: #dfe3e8;
-  --text: #1b1f24;
-  --muted: #5d6670;
-  --accent: #2563eb;
-  --accent-text: #ffffff;
-  --hover: #eef3fd;
-  --error: #b42318;
-  --error-bg: #fdecea;
-  --info-bg: #eef3fd;
-  --t-green: #cdeccb;
-  --t-yellow: #f8e7a6;
-  --t-orange: #f8cfa8;
-  --t-red: #f4b4ae;
-  --night: #1e2a44;
-  --moonlight: #f3e9b8;
-  color-scheme: light dark;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #0f1216;
-    --panel: #171b21;
-    --border: #2b323b;
-    --text: #e6e9ed;
-    --muted: #9aa4af;
-    --accent: #5b8def;
-    --hover: #1f2a3a;
-    --error: #ff8a80;
-    --error-bg: #3a1d1b;
-    --info-bg: #1b2433;
-    --t-green: #24502a;
-    --t-yellow: #5a4c17;
-    --t-orange: #66401f;
-    --t-red: #6b2a26;
-    --night: #0b1020;
-    --moonlight: #e9dc9c;
-  }
+  /* Palette unique « observatoire de nuit » : bleu nuit, accent ambré (la couleur des filés au
+     crépuscule). Sombre partout, sur ordinateur comme sur téléphone : l'app sert la nuit. */
+  --bg: #0b1020;
+  --panel: #0b1020;
+  --card: #141b2e;
+  --card-strong: #1d2a44;
+  --border: #26304a;
+  --text: #e6e9ed;
+  --muted: #8b97a6;
+  --accent: #ef9f27;
+  --accent-text: #412402;
+  --accent-soft: rgb(239 159 39 / 0.15);
+  --hover: #1d2a44;
+  --error: #ff8a80;
+  --error-bg: #3a1d1b;
+  --info-bg: #1b2433;
+  --t-green: #24502a;
+  --t-yellow: #5a4c17;
+  --t-orange: #66401f;
+  --t-red: #6b2a26;
+  --night: #060a14;
+  --moonlight: #e9dc9c;
+  --radius-card: 12px;
+  color-scheme: dark;
 }
 
 * {
@@ -52,6 +37,7 @@
 html,
 body {
   margin: 0;
+  font-variant-numeric: tabular-nums;
   height: 100%;
   font-family: 'Segoe UI', system-ui, sans-serif;
   font-size: 14px;
@@ -96,7 +82,7 @@ body {
 
 .panel-resizer:hover,
 .panel-resizer.is-dragging {
-  background: #3b82f6;
+  background: var(--accent);
 }
 
 .app.is-collapsed .panel-resizer {
@@ -114,17 +100,17 @@ body {
   font: inherit;
   font-size: 14px;
   line-height: 1;
-  color: #cbd5e1;
-  background: #1e293b;
-  border: 1px solid #334155;
+  color: var(--text);
+  background: var(--card);
+  border: 1px solid var(--border);
   border-radius: 6px;
   cursor: pointer;
   transform: translate(-50%, -50%);
 }
 
 .panel-toggle:hover {
-  color: #fff;
-  background: #2563eb;
+  color: var(--accent-text);
+  background: var(--accent);
 }
 
 /* Onglets du panneau, en vue 3D : lieu et calendrier, ou réglages de la vue. */
@@ -145,15 +131,15 @@ body {
   padding: 7px 8px;
   font: inherit;
   font-size: 13px;
-  color: #cbd5e1;
+  color: var(--text);
   background: transparent;
   border: none;
   cursor: pointer;
 }
 
 .panel-tabs button[aria-selected='true'] {
-  color: #fff;
-  background: #2563eb;
+  color: var(--accent-text);
+  background: var(--accent);
 }
 
 .pane {
@@ -169,7 +155,7 @@ body {
 /* Réglages dans le panneau : une colonne, deux si le panneau est élargi. */
 .pane .sky-controls {
   padding: 0;
-  color: #e6e9ed;
+  color: var(--text);
 }
 
 .pane .sky-credit {
@@ -228,12 +214,12 @@ body {
 .search-input {
   flex: 1;
   min-width: 0;
-  padding: 8px 10px;
+  padding: 8px 14px;
   font: inherit;
   color: var(--text);
-  background: var(--bg);
+  background: var(--card);
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: 20px;
 }
 
 .search-input:focus {
@@ -248,7 +234,7 @@ body {
   color: var(--accent-text);
   background: var(--accent);
   border: none;
-  border-radius: 6px;
+  border-radius: 20px;
   cursor: pointer;
 }
 
@@ -307,6 +293,14 @@ body {
   font-size: 12px;
   color: var(--muted);
 }
+/* Style « observatoire » : lieu de calcul et calendrier en cartes arrondies. */
+.current,
+.calendar {
+  padding: 12px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+}
 
 .current-label {
   margin: 0 0 2px;
@@ -363,7 +357,7 @@ body {
   display: grid;
   grid-template-rows: auto 1fr auto auto;
   height: 100%;
-  color: #e6e9ed;
+  color: var(--text);
   background: #03060d;
 }
 
@@ -372,47 +366,122 @@ body {
 }
 
 .sky-bar {
+  /* En surimpression sur toute la vue : titre en haut à gauche, boutons ronds à droite. La couche
+     laisse passer les gestes vers la vue ; seuls ses éléments les captent. */
+  position: absolute;
+  inset: 0;
+  z-index: 5;
   display: flex;
-  /* Fenêtre étroite : les boutons passent sous le titre plutôt que de l'écraser. */
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
-  padding: 10px 14px;
-  border-bottom: 1px solid #1c2533;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px;
+  pointer-events: none;
+}
+
+.sky-bar > * {
+  pointer-events: auto;
 }
 
 .sky-title {
   display: flex;
-  flex: 1 1 280px;
   flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
   min-width: 0;
+  max-width: 60%;
+}
+
+.sky-title-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .sky-title strong {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  text-shadow: 0 1px 3px #000;
 }
 
 .sky-sub {
   font-size: 12px;
-  color: #8b97a6;
+  color: var(--muted);
+  text-shadow: 0 1px 2px #000;
 }
 
 .sky-btn {
   padding: 6px 12px;
   font: inherit;
-  color: #e6e9ed;
-  background: #111827;
-  border: 1px solid #2b3647;
-  border-radius: 6px;
+  color: var(--text);
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 20px;
   cursor: pointer;
 }
 
+.sky-btn:hover {
+  border-color: var(--accent);
+}
+
 .sky-btn-accent {
-  color: #fff;
-  background: #2563eb;
-  border-color: #2563eb;
+  color: var(--accent-text);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.sky-chip {
+  padding: 4px 12px;
+  font-size: 13px;
+}
+
+/* Boutons ronds à icône, en colonne à droite de la vue. */
+.sky-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  /* Toujours à droite, même quand le titre est masqué (téléphone). */
+  margin-left: auto;
+}
+
+.sky-round {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  border-radius: 50%;
+}
+
+.ico {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* « Réglages » sur téléphone : pilule centrée en bas de la vue. */
+.sky-pill {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 18px;
+  font-weight: 600;
+  transform: translateX(-50%);
+}
+
+.sky-pill .ico {
+  color: var(--accent);
 }
 
 .sky-stage {
@@ -427,7 +496,7 @@ body {
 
 .sky-frame {
   position: relative;
-  outline: 1px solid #334155;
+  outline: 1px solid var(--border);
 }
 
 .sky-frame canvas {
@@ -457,12 +526,15 @@ body {
 
 .sky-hud {
   position: absolute;
-  right: 8px;
   bottom: 8px;
   left: 8px;
+  max-width: calc(100% - 16px);
+  padding: 4px 10px;
   font-size: 12px;
-  color: #cbd5e1;
-  text-shadow: 0 1px 2px #000;
+  color: var(--text);
+  background: rgb(20 27 46 / 0.85);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
   pointer-events: none;
 }
 
@@ -481,7 +553,7 @@ body {
 
 /* Panneau des réglages, repliable : replié, il ne reste que sa barre de titre et la vue s'agrandit. */
 .sky-panel {
-  border-top: 1px solid #1c2533;
+  border-top: 1px solid var(--border);
   background: #060a14;
 }
 
@@ -494,8 +566,8 @@ body {
   font: inherit;
   font-size: 13px;
   text-align: left;
-  color: #cbd5e1;
-  background: #0b1220;
+  color: var(--text);
+  background: var(--card);
   border: none;
   cursor: pointer;
 }
@@ -506,7 +578,7 @@ body {
 
 .sky-panel-title {
   font-weight: 600;
-  color: #e6e9ed;
+  color: var(--text);
 }
 
 /* Résumé des réglages : utile surtout quand le panneau est replié. */
@@ -515,7 +587,7 @@ body {
   min-width: 0;
   overflow: hidden;
   font-size: 12px;
-  color: #8b97a6;
+  color: var(--muted);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -523,7 +595,7 @@ body {
 .sky-panel-chevron::after {
   content: 'Replier ▾';
   font-size: 12px;
-  color: #8b97a6;
+  color: var(--muted);
 }
 
 .sky-panel.is-collapsed .sky-panel-chevron::after {
@@ -554,9 +626,9 @@ body {
   gap: 8px;
   min-width: 0;
   margin: 0;
-  padding: 8px 12px 10px;
-  border: 1px solid #1c2533;
-  border-radius: 8px;
+  padding: 10px 12px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);  background: var(--card);
 }
 
 .group legend {
@@ -565,7 +637,7 @@ body {
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: #60a5fa;
+  color: var(--accent);
 }
 
 /* Deux réglages courts sur une même ligne. */
@@ -604,7 +676,7 @@ body {
 }
 
 .ctrl-head .seg {
-  flex-shrink: 0;
+  flex-shrink: 0;  border-radius: 10px;
 }
 
 .ctrl .resettable {
@@ -612,20 +684,20 @@ body {
 }
 
 .ctrl .resettable:hover {
-  color: #e6e9ed;
+  color: var(--text);
   text-decoration: underline dotted;
 }
 
 .cache-line {
   margin: 0;
   font-size: 11px;
-  color: #8b97a6;
+  color: var(--muted);
 }
 
 .link-btn {
   padding: 0;
   font: inherit;
-  color: #60a5fa;
+  color: var(--accent);
   background: none;
   border: none;
   text-decoration: underline;
@@ -651,18 +723,18 @@ body {
   flex-direction: column;
   gap: 2px;
   font-size: 12px;
-  color: #8b97a6;
+  color: var(--muted);
 }
 
 .ctrl output {
   margin-left: 6px;
   font-weight: 600;
-  color: #e6e9ed;
+  color: var(--text);
 }
 
 .ctrl input[type='range'] {
   width: 100%;
-  accent-color: #3b82f6;
+  accent-color: var(--accent);
 }
 
 .ctrl select,
@@ -671,9 +743,9 @@ body {
   padding: 5px 8px;
   font: inherit;
   font-size: 13px;
-  color: #e6e9ed;
-  background: #111827;
-  border: 1px solid #2b3647;
+  color: var(--text);
+  background: var(--card);
+  border: 1px solid var(--border);
   border-radius: 6px;
   color-scheme: dark;
 }
@@ -701,28 +773,28 @@ body {
   font: inherit;
   font-size: 13px;
   text-align: right;
-  color: #e6e9ed;
-  background: #111827;
-  border: 1px solid #2b3647;
+  color: var(--text);
+  background: var(--card);
+  border: 1px solid var(--border);
   border-radius: 6px;
   color-scheme: dark;
 }
 
 .ctrl input.num:focus {
-  outline: 2px solid #3b82f6;
+  outline: 2px solid var(--accent);
   outline-offset: -1px;
 }
 
 .ctrl .unit {
   min-width: 40px;
   font-size: 12px;
-  color: #8b97a6;
+  color: var(--muted);
 }
 
 .seg {
   display: inline-flex;
   overflow: hidden;
-  border: 1px solid #2b3647;
+  border: 1px solid var(--border);
   border-radius: 6px;
 }
 
@@ -731,15 +803,15 @@ body {
   padding: 5px 10px;
   font: inherit;
   font-size: 13px;
-  color: #cbd5e1;
-  background: #111827;
+  color: var(--text);
+  background: var(--card);
   border: none;
   cursor: pointer;
 }
 
 .seg button[aria-pressed='true'] {
-  color: #fff;
-  background: #2563eb;
+  color: var(--accent-text);
+  background: var(--accent);
 }
 
 .sky-credit {
@@ -750,19 +822,41 @@ body {
 }
 
 .sky {
-  grid-template-rows: auto 1fr auto auto;
+  grid-template-rows: minmax(0, 1fr) auto;
   /* Une seule colonne qui suit la fenêtre : un contenu large (liste, barre) ne doit pas l'élargir. */
   grid-template-columns: minmax(0, 1fr);
 }
 
-/* Rappel des touches de déplacement : dernière ligne de la vue */
+/* Rappel des touches de déplacement : replié sous le titre (« Clavier »). */
 .sky-keys {
-  margin: 0;
-  padding: 6px 14px 10px;
+  max-width: 420px;
+  margin-top: 6px;
   font-size: 12px;
   line-height: 1.6;
-  color: #94a3b8;
-  border-top: 1px solid #1c2533;
+  color: var(--muted);
+}
+
+.sky-keys summary {
+  display: inline-block;
+  padding: 2px 10px;
+  color: var(--muted);
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.sky-keys summary::-webkit-details-marker {
+  display: none;
+}
+
+.sky-keys p {
+  margin: 6px 0 0;
+  padding: 8px 10px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
 }
 
 .sky-keys kbd {
@@ -773,9 +867,9 @@ body {
   font: inherit;
   font-weight: 600;
   text-align: center;
-  color: #e2e8f0;
-  background: #1e293b;
-  border: 1px solid #334155;
+  color: var(--text);
+  background: var(--card);
+  border: 1px solid var(--border);
   border-radius: 4px;
 }
 
@@ -783,16 +877,16 @@ body {
 .sky-busy {
   position: absolute;
   top: 12px;
-  right: 18px;
+  right: 66px;
   z-index: 6;
   display: flex;
   align-items: center;
   gap: 8px;
   padding: 6px 12px 6px 10px;
   font-size: 12px;
-  color: #cbd5e1;
+  color: var(--text);
   background: rgb(11 18 32 / 0.85);
-  border: 1px solid #334155;
+  border: 1px solid var(--border);
   border-radius: 12px;
   pointer-events: none;
 }
@@ -804,8 +898,8 @@ body {
 .spinner {
   width: 14px;
   height: 14px;
-  border: 2px solid #334155;
-  border-top-color: #60a5fa;
+  border: 2px solid var(--border);
+  border-top-color: var(--accent);
   border-radius: 50%;
   animation: spin 0.8s linear infinite;
 }
@@ -824,8 +918,8 @@ body {
   z-index: 5;
   width: 280px;
   overflow: hidden;
-  background: #0b1220;
-  border: 1px solid #334155;
+  background: var(--card);
+  border: 1px solid var(--border);
   border-radius: 8px;
   box-shadow: 0 4px 16px rgb(0 0 0 / 0.4);
 }
@@ -838,8 +932,8 @@ body {
   font-size: 12px;
   font-weight: 600;
   text-align: left;
-  color: #cbd5e1;
-  background: #111827;
+  color: var(--text);
+  background: var(--card);
   border: none;
   cursor: pointer;
 }
@@ -896,7 +990,7 @@ body {
   color: var(--accent-text);
   background: var(--accent);
   border: none;
-  border-radius: 6px;
+  border-radius: 20px;
   cursor: pointer;
 }
 
@@ -927,9 +1021,9 @@ body {
   padding: 4px 10px;
   font: inherit;
   color: var(--text);
-  background: var(--bg);
+  background: var(--card);
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: 20px;
   cursor: pointer;
 }
 
@@ -959,7 +1053,7 @@ body {
   text-align: left;
   color: var(--text);
   border: 1px solid transparent;
-  border-radius: 6px;
+  border-radius: 8px;
   cursor: pointer;
 }
 
@@ -1104,9 +1198,9 @@ body {
 
 .detail {
   padding: 12px;
-  background: var(--bg);
+  background: var(--card);
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--radius-card);
 }
 
 .detail-title {
@@ -1190,7 +1284,7 @@ body {
 
 .wx-bar {
   width: 100%;
-  background: color-mix(in srgb, #e2e8f0 calc(30% + var(--c) * 70%), #475569);
+  background: color-mix(in srgb, var(--text) calc(30% + var(--c) * 70%), var(--border));
   border-radius: 2px 2px 0 0;
 }
 
@@ -1213,7 +1307,7 @@ body {
   width: 38px;
   height: 22px;
   padding: 0;
-  background: #334155;
+  background: var(--border);
   border: none;
   border-radius: 999px;
   cursor: pointer;
@@ -1226,14 +1320,14 @@ body {
   left: 3px;
   width: 16px;
   height: 16px;
-  background: #cbd5e1;
+  background: var(--text);
   border-radius: 50%;
   box-shadow: 0 1px 2px rgb(0 0 0 / 0.4);
   transition: transform 0.15s, background 0.15s;
 }
 
 .switch[aria-checked='true'] {
-  background: #2563eb;
+  background: var(--accent);
 }
 
 .switch[aria-checked='true'] .switch-knob {
@@ -1242,7 +1336,7 @@ body {
 }
 
 .switch:focus-visible {
-  outline: 2px solid #60a5fa;
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
@@ -1260,7 +1354,7 @@ body {
 }
 
 .lp-control .switch:not([aria-checked='true']) {
-  background: #94a3b8;
+  background: var(--muted);
 }
 
 /* Détail sous un réglage (pollution lumineuse sous le curseur des étoiles) */
@@ -1279,7 +1373,7 @@ body {
 .stars-summary {
   margin: 0;
   font-size: 13px;
-  color: #e6e9ed;
+  color: var(--text);
 }
 
 .stars-summary output {
@@ -1305,7 +1399,7 @@ body {
   margin: 0;
   font-size: 11px;
   line-height: 1.4;
-  color: #8b97a6;
+  color: var(--muted);
 }
 
 .help {
@@ -1317,8 +1411,8 @@ body {
   margin-left: 4px;
   font-size: 10px;
   font-weight: 700;
-  color: #cbd5e1;
-  border: 1px solid #64748b;
+  color: var(--text);
+  border: 1px solid var(--muted);
   padding: 0;
   background: none;
   border-radius: 50%;
@@ -1329,8 +1423,8 @@ body {
 .help:hover,
 .help:focus-visible,
 .help[aria-expanded='true'] {
-  color: #0f172a;
-  background: #cbd5e1;
+  color: var(--card);
+  background: var(--text);
   outline: none;
 }
 
@@ -1357,36 +1451,36 @@ body {
   margin-left: -2px;
   background: #fff;
   border-radius: 2px;
-  box-shadow: 0 0 0 1px #0f172a;
+  box-shadow: 0 0 0 1px var(--card);
 }
 
 .sky-gauge-ends {
   display: flex;
   justify-content: space-between;
   font-size: 10px;
-  color: #64748b;
+  color: var(--muted);
 }
 
 .help-text {
   padding: 4px 6px;
-  color: #cbd5e1;
+  color: var(--text);
   background: rgb(148 163 184 / 0.1);
-  border-left: 2px solid #64748b;
+  border-left: 2px solid var(--muted);
   border-radius: 2px;
 }
 
 .more {
   font-size: 11px;
-  color: #8b97a6;
+  color: var(--muted);
 }
 
 .more summary {
   cursor: pointer;
-  color: #94a3b8;
+  color: var(--muted);
 }
 
 .more summary:hover {
-  color: #e6e9ed;
+  color: var(--text);
 }
 
 .more p {
@@ -1418,14 +1512,14 @@ body {
   position: relative;
   height: 5px;
   overflow: hidden;
-  background: #1e293b;
+  background: var(--card);
   border-radius: 999px;
 }
 
 .progress-bar {
   width: 0;
   height: 100%;
-  background: #60a5fa;
+  background: var(--accent);
   border-radius: 999px;
   transition: width 0.2s ease-out;
 }
@@ -1448,7 +1542,7 @@ body {
 
 /* Calcul en cours (construction, horizon) : reflet qui parcourt la barre */
 .progress.is-working .progress-bar {
-  background: linear-gradient(90deg, #60a5fa 0%, #bfdbfe 50%, #60a5fa 100%);
+  background: linear-gradient(90deg, var(--accent) 0%, var(--moonlight) 50%, var(--accent) 100%);
   background-size: 200% 100%;
   animation: progress-shimmer 1s linear infinite;
 }
@@ -1526,7 +1620,7 @@ html.night-red::after {
   color: var(--accent);
   background: transparent;
   border: 1px solid var(--accent);
-  border-radius: 6px;
+  border-radius: 20px;
   cursor: pointer;
 }
 
@@ -1604,9 +1698,9 @@ html.phone[data-tab='sky'] .app > .panel {
   /* Hauteur fixe : la vue 3D occupe exactement le reste, au-dessus. */
   height: 60dvh;
   padding: 0 14px 16px;
-  color: #e6e9ed;
-  background: #0b1120;
-  border-top: 1px solid #334155;
+  color: var(--text);
+  background: var(--panel);
+  border-top: 1px solid var(--border);
   border-right: none;
   border-radius: 16px 16px 0 0;
   box-shadow: 0 -8px 24px rgb(0 0 0 / 0.45);
@@ -1649,7 +1743,7 @@ html.phone:not([data-tab='sky']) .sheet-head {
   justify-content: space-between;
   margin: 0 -14px;
   padding: 14px 14px 10px;
-  background: #0b1120;
+  background: var(--panel);
 }
 
 .sheet-grip {
@@ -1658,7 +1752,7 @@ html.phone:not([data-tab='sky']) .sheet-head {
   left: 50%;
   width: 40px;
   height: 4px;
-  background: #475569;
+  background: var(--border);
   border-radius: 2px;
   transform: translateX(-50%);
 }
@@ -1667,9 +1761,9 @@ html.phone:not([data-tab='sky']) .sheet-head {
   min-height: 40px;
   padding: 6px 14px;
   font: inherit;
-  color: #e6e9ed;
-  background: #1e293b;
-  border: 1px solid #334155;
+  color: var(--text);
+  background: var(--card);
+  border: 1px solid var(--border);
   border-radius: 8px;
 }
 
@@ -1772,30 +1866,22 @@ html.phone.sheet-open[data-tab='sky'] .sky-warnings {
 }
 
 /* Vue 3D : barre compacte, pas d'aide clavier ni de bouton « Carte » (les onglets en tiennent lieu). */
-html.phone .sky {
-  grid-template-rows: auto minmax(0, 1fr) auto;
+/* Tiroir ouvert : la pilule « Réglages » s'efface, le tiroir la remplace. */
+html.phone.sheet-open .sky-pill {
+  display: none;
+}
+
+/* Téléphone : pastille de visée en haut à gauche (la pilule « Réglages » occupe le bas). */
+html.phone .sky-hud {
+  top: 12px;
+  right: 66px;
+  bottom: auto;
 }
 
 html.phone #sky-back,
 html.phone #sky-coords,
 html.phone .sky-keys {
   display: none;
-}
-
-/* Barre du haut compacte : le lieu sur une ligne, boutons courts sur la même ligne. */
-html:not(.phone) .label-short,
-html.phone .label-long {
-  display: none;
-}
-
-html.phone .sky-bar {
-  flex-wrap: nowrap;
-  gap: 6px;
-  padding: 6px 8px;
-}
-
-html.phone .sky-title {
-  flex: 1 1 0;
 }
 
 /* Pas de nom de lieu sur téléphone : la place va aux boutons. La ligne d'état ne revient que pour
@@ -1806,11 +1892,6 @@ html.phone .sky-title {
 
 html.phone .sky-title:has(#sky-terrain[data-tone='error']) {
   display: flex;
-  flex-basis: 100%;
-}
-
-html.phone .sky-bar:has(#sky-terrain[data-tone='error']) {
-  flex-wrap: wrap;
 }
 
 html.phone #sky-terrain[data-tone='error'] {
@@ -1819,10 +1900,6 @@ html.phone #sky-terrain[data-tone='error'] {
 
 html.phone #sky-place {
   display: none;
-}
-
-html.phone .sky-title strong {
-  font-size: 14px;
 }
 
 html.phone #sky-terrain {
@@ -1834,14 +1911,6 @@ html.phone #sky-terrain {
 
 html.phone .sky-summary {
   display: none !important;
-}
-
-html.phone .sky-bar .sky-btn {
-  /* Les boutons se partagent toute la largeur de la barre. */
-  flex: 1 1 auto;
-  min-height: 38px;
-  padding: 4px 10px;
-  font-size: 14px;
 }
 
 html.phone .sky-stage {
