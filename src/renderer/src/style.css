@@ -1696,14 +1696,9 @@ html.phone .sky-stage {
   min-height: 0;
 }
 
+/* Pas de mini-carte sur téléphone : on se déplace à deux doigts dans la vue. */
 html.phone .minimap {
-  right: 8px;
-  bottom: 8px;
-  width: min(220px, 55vw);
-}
-
-html.phone .minimap-map {
-  height: 170px;
+  display: none;
 }
 
 /* Cibles tactiles d'au moins 44 px, textes lisibles sans zoom. */
