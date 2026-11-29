@@ -1,5 +1,9 @@
 import { App } from '@capacitor/app'
+import { registerPlugin } from '@capacitor/core'
 import type { Platform } from './index'
+
+/** Plugin de l'app (android/.../ScreenPlugin.java) : écran maintenu allumé. */
+const Screen = registerPlugin<{ keepAwake(options: { on: boolean }): Promise<void> }>('Screen')
 
 /** Téléphone ou tablette Android (Capacitor). */
 export function androidPlatform(): Platform {
@@ -12,6 +16,9 @@ export function androidPlatform(): Platform {
       void App.addListener('backButton', () => {
         if (!handler()) void App.exitApp()
       })
+    },
+    keepAwake(on) {
+      void Screen.keepAwake({ on })
     }
   }
 }

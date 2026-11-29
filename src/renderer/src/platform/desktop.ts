@@ -8,6 +8,9 @@ export function desktopPlatform(): Platform {
     canExportImage: true,
     onBack() {
       // Pas de bouton retour : Échap est géré par la vue 3D.
+    },
+    keepAwake() {
+      // L'ordinateur gère sa mise en veille lui-même.
     }
   }
 }

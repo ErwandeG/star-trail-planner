@@ -36,3 +36,21 @@ describe('gestes à deux doigts', () => {
     expect(pickMode(start, twoFinger({ x: 100, y: 250 }, { x: 300, y: 250 }))).toBe('pan')
   })
 })
+
+describe('inertie', () => {
+  it('mesure la vitesse sur les 80 dernières ms', async () => {
+    const { releaseVelocity } = await import('./gestures')
+    const s = [
+      { t: 0, x: 0, y: 0 },
+      { t: 100, x: 10, y: 0 },
+      { t: 150, x: 40, y: -10 },
+      { t: 180, x: 70, y: -20 }
+    ]
+    expect(releaseVelocity(s, 180)).toEqual({ x: 0.75, y: -0.25 })
+  })
+
+  it('ne relance rien sans mouvement récent', async () => {
+    const { releaseVelocity } = await import('./gestures')
+    expect(releaseVelocity([{ t: 0, x: 0, y: 0 }, { t: 10, x: 5, y: 0 }], 500)).toBeNull()
+  })
+})

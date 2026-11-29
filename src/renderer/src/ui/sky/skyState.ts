@@ -30,7 +30,10 @@ export function createSkyState(prefs: ViewPreferences, starMax: number) {
     processing: prefs.processing,
     hdBuildings: prefs.hdBuildings,
     reliefOn: prefs.reliefOn,
-    reliefDistance: prefs.reliefDistanceM
+    reliefDistance: prefs.reliefDistanceM,
+    inertia: prefs.inertia,
+    keepAwake: prefs.keepAwake,
+    nightRed: prefs.nightRed
   }
 }
 
@@ -52,6 +55,9 @@ export function toPreferences(s: SkyState): ViewPreferences {
     processing: s.processing,
     hdBuildings: s.hdBuildings,
     reliefOn: s.reliefOn,
-    reliefDistanceM: s.reliefDistance
+    reliefDistanceM: s.reliefDistance,
+    inertia: s.inertia,
+    keepAwake: s.keepAwake,
+    nightRed: s.nightRed
   }
 }

@@ -1815,3 +1815,15 @@ html.phone .sky-frame {
   transform: translate(-50%, -50%);
   pointer-events: none;
 }
+
+/* Mode nuit rouge : un calque rouge en multiplication sur tout l'écran (le blanc devient rouge, le
+   noir reste noir), sans toucher au rendu. */
+html.night-red::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 100000;
+  background: #ff0000;
+  mix-blend-mode: multiply;
+  pointer-events: none;
+}

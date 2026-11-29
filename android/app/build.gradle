@@ -43,6 +43,11 @@ android {
         }
     }
     buildTypes {
+        debug {
+            // Version de développement signée avec la même clé : elle s'installe par-dessus la version
+            // publiée sans désinstaller (réglages conservés), pour inspecter l'app depuis le PC.
+            if (keystorePropertiesFile.exists()) signingConfig signingConfigs.release
+        }
         release {
             // Jamais débogable (WebView comprise) dans l'APK publié.
             debuggable false

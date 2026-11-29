@@ -17,6 +17,8 @@ export interface Platform {
    * revenir à la carte) ; sinon l'app se ferme. Sans effet sur ordinateur.
    */
   onBack(handler: () => boolean): void
+  /** Écran maintenu allumé (téléphone) ; sans effet sur ordinateur. */
+  keepAwake(on: boolean): void
 }
 
 export const platform: Platform = Capacitor.getPlatform() === 'android' ? androidPlatform() : desktopPlatform()

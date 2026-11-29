@@ -74,13 +74,43 @@ export interface GestureHandlers {
   doubleTap(): void
 }
 
+/** Inertie : vitesse minimale au lâcher (px/ms) et temps d'amortissement (ms). */
+const INERTIA_MIN_SPEED = 0.3
+const INERTIA_DECAY_MS = 300
+const INERTIA_STOP_SPEED = 0.02
+
+/**
+ * Vitesse du doigt (px/ms) d'après ses dernières positions (80 dernières ms), pour l'inertie.
+ * null s'il n'y a pas assez de mouvement récent.
+ */
+export function releaseVelocity(samples: { t: number; x: number; y: number }[], now: number): Pt | null {
+  const recent = samples.filter((s) => now - s.t <= 80)
+  if (recent.length < 2) return null
+  const a = recent[0]
+  const b = recent[recent.length - 1]
+  const dt = b.t - a.t
+  if (dt <= 0) return null
+  return { x: (b.x - a.x) / dt, y: (b.y - a.y) / dt }
+}
+
 const TAP_MAX_MS = 250
 const TAP_MAX_MOVE_PX = 12
 const DOUBLE_TAP_MS = 320
 const DOUBLE_TAP_PX = 40
 
-export function setupGestures(target: HTMLElement, h: GestureHandlers): void {
+export function setupGestures(
+  target: HTMLElement,
+  h: GestureHandlers,
+  /** Inertie du regard au doigt : la vue continue un peu après le lâcher, en ralentissant. */
+  inertia: () => boolean = () => false
+): void {
   const pointers = new Map<number, Pt>()
+  let samples: { t: number; x: number; y: number }[] = []
+  let glide = 0
+  const stopGlide = () => {
+    cancelAnimationFrame(glide)
+    glide = 0
+  }
   let lookOrigin: Pt | null = null
   let two: { start: TwoFinger; mode: TwoFingerMode | null; lastCenter: Pt } | null = null
   let tap: { t: number; p: Pt; touch: boolean } | null = null
@@ -96,6 +126,7 @@ export function setupGestures(target: HTMLElement, h: GestureHandlers): void {
   }
 
   target.addEventListener('pointerdown', (e) => {
+    stopGlide()
     try {
       target.setPointerCapture(e.pointerId)
     } catch {
@@ -105,6 +136,7 @@ export function setupGestures(target: HTMLElement, h: GestureHandlers): void {
     pointers.set(e.pointerId, p)
     if (pointers.size === 1) {
       beginLook(p)
+      samples = [{ t: performance.now(), x: p.x, y: p.y }]
       tap = { t: performance.now(), p, touch: e.pointerType === 'touch' }
     } else if (pointers.size === 2) {
       lookOrigin = null
@@ -123,6 +155,9 @@ export function setupGestures(target: HTMLElement, h: GestureHandlers): void {
       const dx = p.x - lookOrigin.x
       const dy = p.y - lookOrigin.y
       if (tap && Math.hypot(dx, dy) > TAP_MAX_MOVE_PX) tap = null
+      const t = performance.now()
+      samples.push({ t, x: p.x, y: p.y })
+      if (samples.length > 12) samples.shift()
       h.look(dx, dy)
       return
     }
@@ -153,8 +188,30 @@ export function setupGestures(target: HTMLElement, h: GestureHandlers): void {
       return
     }
     if (pointers.size === 0) {
-      lookOrigin = null
       const t = performance.now()
+      // Inertie (au doigt) : le regard continue sur sa lancée et s'arrête en douceur.
+      const v = e.pointerType === 'touch' && lookOrigin && inertia() ? releaseVelocity(samples, t) : null
+      if (v && lookOrigin && Math.hypot(v.x, v.y) >= INERTIA_MIN_SPEED) {
+        const origin = lookOrigin
+        let dx = e.clientX - origin.x
+        let dy = e.clientY - origin.y
+        let vx = v.x
+        let vy = v.y
+        let last = t
+        const step = (now: number) => {
+          const dt = Math.min(50, now - last)
+          last = now
+          dx += vx * dt
+          dy += vy * dt
+          const k = Math.exp(-dt / INERTIA_DECAY_MS)
+          vx *= k
+          vy *= k
+          h.look(dx, dy)
+          glide = Math.hypot(vx, vy) > INERTIA_STOP_SPEED ? requestAnimationFrame(step) : 0
+        }
+        glide = requestAnimationFrame(step)
+      }
+      lookOrigin = null
       if (tap && tap.touch && t - tap.t <= TAP_MAX_MS) {
         if (lastTap && t - lastTap.t <= DOUBLE_TAP_MS && Math.hypot(tap.p.x - lastTap.p.x, tap.p.y - lastTap.p.y) <= DOUBLE_TAP_PX) {
           lastTap = null

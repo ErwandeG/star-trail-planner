@@ -26,6 +26,7 @@ import {
 } from '../../domain/preferences'
 import { loadPreferences, savePreferences } from '../../services/storage'
 import { EXPORT_LONG_SIDE_PX, composeCapture, saveCapture } from './exportImage'
+import { platform } from '../../platform'
 import { setupGestures } from './gestures'
 import { createMiniMap } from './miniMap'
 import { SkyScene } from './scene'
@@ -99,6 +100,9 @@ interface SkyElements {
   rollNum: HTMLInputElement
   treesOn: HTMLButtonElement
   hdOn: HTMLButtonElement
+  nightOn: HTMLButtonElement
+  awakeOn: HTMLButtonElement
+  inertiaOn: HTMLButtonElement
   lpOn: HTMLButtonElement
   procRaw: HTMLButtonElement
   procStandard: HTMLButtonElement
@@ -671,6 +675,7 @@ export function setupSkyView(el: SkyElements, onClose: (observer: Observer) => v
   })
   el.back.addEventListener('click', () => {
     el.root.hidden = true
+    platform.keepAwake(false)
     onClose(state.observer)
   })
   // Échap : retour à la carte (sauf dans un champ de saisie, où Échap annule la saisie).
@@ -729,7 +734,25 @@ export function setupSkyView(el: SkyElements, onClose: (observer: Observer) => v
     pan: (dx, dy) => walkStep(-dy * PAN_M_PER_PX, dx * PAN_M_PER_PX),
     panEnd: () => stopWalking(),
     doubleTap: () => aimAtPole()
-  })
+  }, () => state.inertia)
+
+  // --- Confort : mode nuit rouge, écran allumé (téléphone), inertie du regard ---
+  function applyComfort(): void {
+    document.documentElement.classList.toggle('night-red', state.nightRed)
+    el.nightOn.setAttribute('aria-checked', String(state.nightRed))
+    el.awakeOn.setAttribute('aria-checked', String(state.keepAwake))
+    el.inertiaOn.setAttribute('aria-checked', String(state.inertia))
+    platform.keepAwake(!el.root.hidden && state.keepAwake)
+  }
+  const toggleComfort = (key: 'nightRed' | 'keepAwake' | 'inertia') => () => {
+    state[key] = !state[key]
+    applyComfort()
+    rememberSettings()
+  }
+  el.nightOn.addEventListener('click', toggleComfort('nightRed'))
+  el.awakeOn.addEventListener('click', toggleComfort('keepAwake'))
+  el.inertiaOn.addEventListener('click', toggleComfort('inertia'))
+  applyComfort()
 
   new ResizeObserver(() => {
     if (!el.root.hidden) layout()
@@ -818,6 +841,7 @@ export function setupSkyView(el: SkyElements, onClose: (observer: Observer) => v
       el.place.textContent = observer.label
       showCoords()
       el.root.hidden = false
+      applyComfort()
       syncInputs()
       recomputeSky()
       aimAtPole()
