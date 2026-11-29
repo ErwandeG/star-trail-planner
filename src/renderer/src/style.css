@@ -1462,10 +1462,89 @@ body {
   }
 }
 
+/* Recherche, action « Préparer pour le terrain », cadre de la photo, mode nuit rouge, « Je suis ici » :
+   styles de base, communs aux deux plateformes (les variantes téléphone sont plus bas). */
+
+/* Recherche : un bloc dans le panneau (ordinateur) ; en haut de la carte sur téléphone. */
+.search-box {
+  display: flex;
+  flex-direction: column;
+  /* Même espacement que dans le panneau : rien ne change sur ordinateur. */
+  gap: 16px;
+}
+
+.sky-frame-mark {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  outline: 1px solid rgb(255 255 255 / 0.55);
+  box-shadow: 0 0 0 100vmax rgb(0 0 0 / 0.45);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+/* Mode nuit rouge : un calque rouge en multiplication sur tout l'écran (le blanc devient rouge, le
+   noir reste noir), sans toucher au rendu. */
+html.night-red::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 100000;
+  background: #ff0000;
+  mix-blend-mode: multiply;
+  pointer-events: none;
+}
+
+/* « Je suis ici » : en bas à droite de la carte, au-dessus du message. */
+.map-locate {
+  position: absolute;
+  right: 12px;
+  bottom: 96px;
+  z-index: 1001;
+  min-height: 44px;
+  padding: 8px 14px;
+  font: inherit;
+  font-weight: 600;
+  color: var(--accent-text);
+  background: var(--accent);
+  border: none;
+  border-radius: 22px;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.3);
+}
+
+.map-locate:disabled {
+  opacity: 0.6;
+}
+
+/* Action secondaire du panneau (préparer pour le terrain). */
+.secondary-action {
+  width: 100%;
+  margin-top: 10px;
+  padding: 7px 10px;
+  font: inherit;
+  font-weight: 600;
+  color: var(--accent);
+  background: transparent;
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.secondary-action:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+#prepare-status[data-tone='error'] {
+  color: var(--error);
+}
+
 /* ===================================================================================================
    Téléphone (classe `phone` sur <html>, voir ui/mobile/phoneLayout.ts) : onglets en bas, réglages de la
    vue 3D dans un tiroir. Rien ici ne s'applique sur ordinateur.
    =================================================================================================== */
+
+/* --- Mise en page : onglets et tiroir --- */
 
 html:not(.phone) .phone-only {
   display: none !important;
@@ -1550,11 +1629,6 @@ html.phone.sheet-open[data-tab='sky'] .app > .main {
   height: 40dvh;
 }
 
-html.phone.sheet-open[data-tab='sky'] .minimap,
-html.phone.sheet-open[data-tab='sky'] .sky-warnings {
-  display: none;
-}
-
 /* Glissement du tiroir au doigt : il suit sans animation, puis se range ou revient. */
 html.phone .app > .panel.is-dragging {
   transition: none;
@@ -1633,6 +1707,8 @@ html.phone:not([data-tab='sky']) .sheet-head {
   color: var(--accent);
 }
 
+/* --- Carte : recherche en haut, message et « Je suis ici » en bas --- */
+
 /* Carte : le message en bas, loin des boutons de zoom et de la pollution lumineuse. */
 html.phone .map-hint {
   top: auto;
@@ -1641,6 +1717,58 @@ html.phone .map-hint {
   left: 12px;
   text-align: center;
   transform: none;
+}
+
+html.phone .search-box {
+  gap: 6px;
+}
+
+html.phone .map-search {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  left: 8px;
+  /* Au-dessus des boutons de Leaflet (z-index 1000), sous le tiroir et les onglets. */
+  z-index: 1001;
+}
+
+html.phone .map[hidden] ~ .map-search {
+  display: none;
+}
+
+html.phone .map-search .search-label {
+  display: none;
+}
+
+html.phone .map-search .search-input {
+  background: var(--panel);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.2);
+}
+
+html.phone .map-search .message,
+html.phone .map-search .results {
+  background: var(--panel);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.2);
+}
+
+html.phone .map-search .results {
+  max-height: 50dvh;
+  overflow-y: auto;
+}
+
+/* Les boutons de la carte (zoom, pollution lumineuse) passent sous la barre de recherche. */
+html.phone .map .leaflet-top {
+  top: 60px;
+}
+
+html.phone .map[hidden] ~ .map-locate {
+  display: none;
+}
+
+/* --- Vue 3D : barre compacte, vue sur toute la zone --- */
+
+html.phone.sheet-open[data-tab='sky'] .sky-warnings {
+  display: none;
 }
 
 /* Vue 3D : barre compacte, pas d'aide clavier ni de bouton « Carte » (les onglets en tiennent lieu). */
@@ -1718,6 +1846,18 @@ html.phone .num {
   font-size: 15px;
 }
 
+/* Téléphone : la vue 3D occupe toute la zone, le cadre de la photo est dessiné par-dessus
+   (l'extérieur assombri). Lu par la vue 3D (skyView.layout). */
+html.phone .sky-stage {
+  --frame-fill: 1;
+}
+
+html.phone .sky-frame {
+  outline: none;
+}
+
+/* --- Cibles tactiles d’au moins 44 px, textes lisibles sans zoom --- */
+
 html.phone input[type='range'] {
   height: 36px;
 }
@@ -1746,136 +1886,6 @@ html.phone .group legend {
   font-size: 12px;
 }
 
-/* Recherche : un bloc dans le panneau (ordinateur) ; en haut de la carte sur téléphone. */
-.search-box {
-  display: flex;
-  flex-direction: column;
-  /* Même espacement que dans le panneau : rien ne change sur ordinateur. */
-  gap: 16px;
-}
-
-html.phone .search-box {
-  gap: 6px;
-}
-
-html.phone .map-search {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  left: 8px;
-  /* Au-dessus des boutons de Leaflet (z-index 1000), sous le tiroir et les onglets. */
-  z-index: 1001;
-}
-
-html.phone .map[hidden] ~ .map-search {
-  display: none;
-}
-
-html.phone .map-search .search-label {
-  display: none;
-}
-
-html.phone .map-search .search-input {
-  background: var(--panel);
-  box-shadow: 0 2px 8px rgb(0 0 0 / 0.2);
-}
-
-html.phone .map-search .message,
-html.phone .map-search .results {
-  background: var(--panel);
-  box-shadow: 0 2px 8px rgb(0 0 0 / 0.2);
-}
-
-html.phone .map-search .results {
-  max-height: 50dvh;
-  overflow-y: auto;
-}
-
-/* Les boutons de la carte (zoom, pollution lumineuse) passent sous la barre de recherche. */
-html.phone .map .leaflet-top {
-  top: 60px;
-}
-
-/* Téléphone : la vue 3D occupe toute la zone, le cadre de la photo est dessiné par-dessus
-   (l'extérieur assombri). Lu par la vue 3D (skyView.layout). */
-html.phone .sky-stage {
-  --frame-fill: 1;
-}
-
-html.phone .sky-frame {
-  outline: none;
-}
-
-.sky-frame-mark {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  outline: 1px solid rgb(255 255 255 / 0.55);
-  box-shadow: 0 0 0 100vmax rgb(0 0 0 / 0.45);
-  transform: translate(-50%, -50%);
-  pointer-events: none;
-}
-
-/* Mode nuit rouge : un calque rouge en multiplication sur tout l'écran (le blanc devient rouge, le
-   noir reste noir), sans toucher au rendu. */
-html.night-red::after {
-  content: '';
-  position: fixed;
-  inset: 0;
-  z-index: 100000;
-  background: #ff0000;
-  mix-blend-mode: multiply;
-  pointer-events: none;
-}
-
-/* « Je suis ici » : en bas à droite de la carte, au-dessus du message. */
-.map-locate {
-  position: absolute;
-  right: 12px;
-  bottom: 96px;
-  z-index: 1001;
-  min-height: 44px;
-  padding: 8px 14px;
-  font: inherit;
-  font-weight: 600;
-  color: var(--accent-text);
-  background: var(--accent);
-  border: none;
-  border-radius: 22px;
-  box-shadow: 0 2px 8px rgb(0 0 0 / 0.3);
-}
-
-.map-locate:disabled {
-  opacity: 0.6;
-}
-
-html.phone .map[hidden] ~ .map-locate {
-  display: none;
-}
-
-/* Action secondaire du panneau (préparer pour le terrain). */
-.secondary-action {
-  width: 100%;
-  margin-top: 10px;
-  padding: 7px 10px;
-  font: inherit;
-  font-weight: 600;
-  color: var(--accent);
-  background: transparent;
-  border: 1px solid var(--accent);
-  border-radius: 6px;
-  cursor: pointer;
-}
-
-.secondary-action:disabled {
-  opacity: 0.6;
-  cursor: progress;
-}
-
 html.phone .secondary-action {
   min-height: 44px;
-}
-
-#prepare-status[data-tone='error'] {
-  color: var(--error);
 }

@@ -1,18 +1,17 @@
 import './style.css'
 import { kindLabel, type Place } from './domain/place'
 import type { CalendarDay } from './domain/time'
+import { platform } from './platform'
+import { cacheClear, cacheStats } from './services/cache'
 import { checkPointInFrance } from './services/geocoding'
-import { loadLastPlace, saveLastPlace } from './services/storage'
+import { prepareZone } from './services/offlineZone'
+import { loadLastPlace, loadPreferences, saveLastPlace } from './services/storage'
 import { setupCalendar } from './ui/calendar'
 import { createMap } from './ui/map'
-import { setupSearch } from './ui/search'
-import { setupSkyView, type Observer } from './ui/sky/skyView'
-import { setupSidebar } from './ui/sidebar'
-import { cacheClear, cacheStats } from './services/cache'
-import { prepareZone } from './services/offlineZone'
-import { loadPreferences } from './services/storage'
-import { platform } from './platform'
 import { setupPhoneLayout } from './ui/mobile/phoneLayout'
+import { setupSearch } from './ui/search'
+import { setupSidebar } from './ui/sidebar'
+import { setupSkyView, type Observer } from './ui/sky/skyView'
 
 function byId<T extends HTMLElement>(id: string): T {
   const el = document.getElementById(id)
@@ -214,7 +213,7 @@ platform.onBack(() => {
   return false
 })
 
-// --- Carte : un clic ouvre la vue depuis ce point ---
+// --- Carte : un clic choisit le point, un double clic ouvre la vue 3D depuis ce point ---
 let hintTimer: ReturnType<typeof setTimeout> | undefined
 function flashHint(text: string, tone: 'info' | 'error'): void {
   mapHint.textContent = text

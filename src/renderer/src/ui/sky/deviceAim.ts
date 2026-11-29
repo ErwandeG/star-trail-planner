@@ -42,25 +42,27 @@ export function setupDeviceAim(
     onView({ ...r, azimuth: (r.azimuth + declination() + 360) % 360 })
   }
 
+  const stop = () => {
+    active = false
+    clearTimeout(watchdog)
+    window.removeEventListener('deviceorientationabsolute', onOrientation as EventListener)
+  }
+  const start = () => {
+    if (active) return
+    active = true
+    view = null
+    up = null
+    window.addEventListener('deviceorientationabsolute', onOrientation as EventListener)
+    watchdog = setTimeout(() => {
+      stop()
+      onUnavailable()
+    }, NO_SENSOR_MS)
+  }
   return {
     get active() {
       return active
     },
-    start() {
-      if (active) return
-      active = true
-      view = null
-      up = null
-      window.addEventListener('deviceorientationabsolute', onOrientation as EventListener)
-      watchdog = setTimeout(() => {
-        this.stop()
-        onUnavailable()
-      }, NO_SENSOR_MS)
-    },
-    stop() {
-      active = false
-      clearTimeout(watchdog)
-      window.removeEventListener('deviceorientationabsolute', onOrientation as EventListener)
-    }
+    start,
+    stop
   }
 }

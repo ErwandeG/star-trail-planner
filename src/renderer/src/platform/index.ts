@@ -12,6 +12,8 @@ export interface Platform {
   readonly touch: boolean
   /** L'image du cadre peut être enregistrée ou partagée. */
   readonly canExportImage: boolean
+  /** Position GPS disponible (« Je suis ici »). */
+  readonly canLocate: boolean
   /** Enregistre (ordinateur) ou partage (téléphone : galerie, messagerie…) une image PNG. */
   saveImage(canvas: HTMLCanvasElement, fileName: string): Promise<void>
   /**
@@ -21,8 +23,6 @@ export interface Platform {
   onBack(handler: () => boolean): void
   /** Écran maintenu allumé (téléphone) ; sans effet sur ordinateur. */
   keepAwake(on: boolean): void
-  /** Position GPS disponible (« Je suis ici »). */
-  readonly canLocate: boolean
   /**
    * Position actuelle. La permission est demandée à ce moment-là seulement, jamais en arrière-plan.
    * Échec : une erreur avec un message à afficher tel quel.

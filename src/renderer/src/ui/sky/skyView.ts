@@ -27,9 +27,8 @@ import {
 import { loadPreferences, savePreferences } from '../../services/storage'
 import { EXPORT_LONG_SIDE_PX, composeCapture } from './exportImage'
 import { platform } from '../../platform'
-import { franceDeclination } from '../../domain/deviceAim'
-import { setupDeviceAim } from './deviceAim'
-import { setupGestures } from './gestures'
+import { setupComfort } from './comfort'
+import { setupViewControls } from './viewControls'
 import { createMiniMap } from './miniMap'
 import { SkyScene } from './scene'
 import { createSceneLoader } from './sceneLoader'
@@ -53,7 +52,7 @@ import {
   setLightPollutionOn
 } from '../../services/lightPollutionMap'
 import { setupMovement } from './movement'
-import { createSkyState, toPreferences, type Observer } from './skyState'
+import { createSkyState, toPreferences, unwrapAzimuth, type Observer } from './skyState'
 import { allStars, polarisIndex, trailSamples } from './starCatalog'
 import {
   captureFileName,
@@ -669,19 +668,14 @@ export function setupSkyView(el: SkyElements, onClose: (observer: Observer) => v
     }
   })
   el.moon.addEventListener('click', () => {
-    // On garde la continuité de l'azimut pour ne pas faire un tour complet.
-    let az = moonInfo.azimuth
-    while (az - state.azimuth > 180) az -= 360
-    while (state.azimuth - az > 180) az += 360
-    state.azimuth = az
+    state.azimuth = unwrapAzimuth(moonInfo.azimuth, state.azimuth)
     state.altitude = moonInfo.altitude
     draw()
   })
   el.back.addEventListener('click', () => {
     el.root.hidden = true
-    aim.stop()
-    showAim()
-    platform.keepAwake(false)
+    controls.stopAim()
+    comfort.apply() // vue fermée : l'écran peut de nouveau se mettre en veille
     onClose(state.observer)
   })
   // Échap : retour à la carte (sauf dans un champ de saisie, où Échap annule la saisie).
@@ -693,109 +687,28 @@ export function setupSkyView(el: SkyElements, onClose: (observer: Observer) => v
     el.back.click()
   })
 
-  // Gestes sur la vue : glisser pour tourner (on « attrape » le ciel) ; à deux doigts, pincer pour la
-  // focale, tourner pour le tonneau, glisser pour marcher ; double toucher pour viser le pôle.
-  el.canvas.tabIndex = 0
-  // Le focus quitte les curseurs : les flèches du clavier servent alors à marcher.
-  el.canvas.addEventListener('pointerdown', () => el.canvas.focus())
-  let lookFrom = { az: 0, alt: 0 }
-  let focalFrom = state.focalMm
-  let rollFrom = state.roll
-  /** Marche à deux doigts : mètres par pixel de glissement. */
-  const PAN_M_PER_PX = 0.05
-  setupGestures(el.canvas, {
-    lookStart: () => {
-      lookFrom = { az: state.azimuth, alt: state.altitude }
-    },
-    look: (dx, dy) => {
-      if (aim.active) return // la vue suit le téléphone
-      const degPerPx = viewFovV() / el.canvas.clientHeight
-      state.azimuth = lookFrom.az - dx * degPerPx
-      state.altitude = Math.max(-30, Math.min(90, lookFrom.alt + dy * degPerPx))
-      draw()
-    },
-    pinchStart: () => {
-      focalFrom = state.focalMm
-    },
-    pinch: (scale) => {
-      // Écarter les doigts rapproche (focale plus longue), comme un zoom.
-      const focal = Math.round(Math.min(FOCAL_MAX_MM, Math.max(FOCAL_MIN_MM, focalFrom * scale)))
-      if (focal === state.focalMm) return
-      state.focalMm = focal
-      syncInputs()
-      scheduleSky()
-      rememberSettings()
-      draw()
-    },
-    rotateStart: () => {
-      rollFrom = state.roll
-    },
-    rotate: (deg) => {
-      if (aim.active) return
-      // L'image tourne avec les doigts, par degré entier (tonneau positif = image tournée dans le sens
-      // horaire, comme un angle positif des doigts à l'écran).
-      setRoll(Math.round(rollFrom + deg))
-      syncInputs()
-      renderHud()
-    },
-    // Doigts vers le haut : avancer ; vers la droite : pas de côté à droite.
-    pan: (dx, dy) => walkStep(-dy * PAN_M_PER_PX, dx * PAN_M_PER_PX),
-    panEnd: () => stopWalking(),
-    doubleTap: () => aimAtPole()
-  }, () => state.inertia)
-
-  // --- Viser avec le téléphone : la vue (azimut, hauteur, tonneau) suit l'appareil ---
-  const aim = setupDeviceAim(
-    (v) => {
-      // Continuité de l'azimut, pour ne pas faire un tour complet en passant par le nord.
-      let az = v.azimuth
-      while (az - state.azimuth > 180) az -= 360
-      while (state.azimuth - az > 180) az += 360
-      state.azimuth = az
-      state.altitude = Math.max(-30, Math.min(90, v.altitude))
-      state.roll = Math.round(Math.max(-90, Math.min(90, v.roll)) * 2) / 2
-      draw()
-    },
-    () => {
-      showAim()
-      el.terrain.textContent = 'Boussole indisponible sur cet appareil : visez au doigt.'
+  // --- Commandes au doigt et au téléphone, confort (modules à part) ---
+  const controls = setupViewControls({
+    canvas: el.canvas,
+    aimButton: el.aim,
+    takeOverButtons: [el.pole, el.moon],
+    state,
+    viewFovV,
+    draw: () => draw(),
+    syncInputs,
+    renderHud,
+    scheduleSky,
+    rememberSettings,
+    setRoll,
+    walk: (forward, right) => walkStep(forward, right),
+    stopWalking: () => stopWalking(),
+    aimAtPole,
+    showError: (message) => {
+      el.terrain.textContent = message
       el.terrain.dataset.tone = 'error'
-    },
-    () => franceDeclination(state.observer.lon)
-  )
-  function showAim(): void {
-    el.aim.setAttribute('aria-pressed', String(aim.active))
-    el.aim.classList.toggle('sky-btn-accent', aim.active)
-  }
-  // Viser le pôle ou la Lune reprend la main sur le téléphone.
-  for (const b of [el.pole, el.moon]) b.addEventListener('click', () => {
-    aim.stop()
-    showAim()
+    }
   })
-  el.aim.addEventListener('click', () => {
-    if (aim.active) aim.stop()
-    else aim.start()
-    showAim()
-    syncInputs()
-  })
-
-  // --- Confort : mode nuit rouge, écran allumé (téléphone), inertie du regard ---
-  function applyComfort(): void {
-    document.documentElement.classList.toggle('night-red', state.nightRed)
-    el.nightOn.setAttribute('aria-checked', String(state.nightRed))
-    el.awakeOn.setAttribute('aria-checked', String(state.keepAwake))
-    el.inertiaOn.setAttribute('aria-checked', String(state.inertia))
-    platform.keepAwake(!el.root.hidden && state.keepAwake)
-  }
-  const toggleComfort = (key: 'nightRed' | 'keepAwake' | 'inertia') => () => {
-    state[key] = !state[key]
-    applyComfort()
-    rememberSettings()
-  }
-  el.nightOn.addEventListener('click', toggleComfort('nightRed'))
-  el.awakeOn.addEventListener('click', toggleComfort('keepAwake'))
-  el.inertiaOn.addEventListener('click', toggleComfort('inertia'))
-  applyComfort()
+  const comfort = setupComfort(el, state, () => !el.root.hidden, rememberSettings)
 
   new ResizeObserver(() => {
     if (!el.root.hidden) layout()
@@ -884,7 +797,7 @@ export function setupSkyView(el: SkyElements, onClose: (observer: Observer) => v
       el.place.textContent = observer.label
       showCoords()
       el.root.hidden = false
-      applyComfort()
+      comfort.apply()
       syncInputs()
       recomputeSky()
       aimAtPole()
