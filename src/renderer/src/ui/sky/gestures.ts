@@ -1,6 +1,6 @@
 /**
  * Gestes sur la vue 3D : un doigt (ou la souris) pour regarder autour ; à deux doigts, pincer pour la
- * focale, tourner pour le tonneau, glisser pour marcher ; double toucher pour viser le pôle.
+ * focale, tourner pour le tonneau, glisser pour marcher ; double appui pour viser le pôle.
  *
  * À deux doigts, le premier geste qui dépasse nettement son seuil est retenu jusqu'au relâchement : un
  * pincement ne fait pas tourner la vue, un glissement ne change pas la focale.
@@ -70,7 +70,7 @@ export interface GestureHandlers {
   /** Glissement à deux doigts depuis le dernier appel (px). */
   pan(dx: number, dy: number): void
   panEnd(): void
-  /** Double toucher (au doigt seulement : le double clic de la souris ne change rien). */
+  /** Double appui (au doigt seulement : le double clic de la souris ne change rien). */
   doubleTap(): void
 }
 

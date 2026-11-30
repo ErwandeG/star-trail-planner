@@ -266,7 +266,7 @@
       <main class="main">
         <div id="map" class="map" aria-label="Carte"></div>
         <div id="map-search" class="map-search phone-only"></div>
-        <button id="locate" class="map-locate phone-only" type="button">📍 Je suis ici</button>
+        <button id="locate" class="map-locate phone-only" type="button" aria-label="Je suis ici" title="Je suis ici"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8"/><path d="M12 2v2M12 20v2M20 12h2M2 12h2"/></svg></button>
         <p id="map-hint" class="map-hint">Cliquez pour choisir le point · double-cliquez pour voir le ciel en 3D.</p>
 
         <section id="sky" class="sky" hidden aria-label="Vue du ciel à hauteur d’homme">
@@ -326,9 +326,9 @@
 
       <!-- Téléphone : onglets en bas de l'écran (masqués sur ordinateur). -->
       <nav id="phone-tabs" class="phone-tabs" role="tablist" aria-label="Sections" hidden>
-        <button id="phone-tab-map" type="button" role="tab" aria-selected="true"><span aria-hidden="true">🗺️</span>Carte</button>
-        <button id="phone-tab-calendar" type="button" role="tab" aria-selected="false"><span aria-hidden="true">📅</span>Calendrier et météo</button>
-        <button id="phone-tab-sky" type="button" role="tab" aria-selected="false"><span aria-hidden="true">✨</span>Ciel</button>
+        <button id="phone-tab-map" type="button" role="tab" aria-selected="true"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l6-3 6 3 6-3v13l-6 3-6-3-6 3z"/><path d="M9 4v13M15 7v13"/></svg>Carte</button>
+        <button id="phone-tab-calendar" type="button" role="tab" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M16 3v4M8 3v4M4 11h16M11 15h1M12 15v3"/></svg>Calendrier et météo</button>
+        <button id="phone-tab-sky" type="button" role="tab" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3h.39a7.5 7.5 0 0 0 7.92 12.45A9 9 0 1 1 12 3z"/><path d="M17 4a2 2 0 0 0 2 2 2 2 0 0 0-2 2 2 2 0 0 0-2-2 2 2 0 0 0 2-2M19 11h2m-1-1v2"/></svg>Ciel</button>
       </nav>
     </div>
     <script type="module" src="./src/main.ts"></script>

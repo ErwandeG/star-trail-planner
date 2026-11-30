@@ -40,7 +40,7 @@ export function setupViewControls(ctx: ViewControlsContext): { stopAim(): void }
   ctx.canvas.addEventListener('pointerdown', () => ctx.canvas.focus())
 
   // --- Gestes : glisser pour tourner (on « attrape » le ciel) ; à deux doigts, pincer pour la focale,
-  // tourner pour le tonneau, glisser pour marcher ; double toucher pour viser le pôle.
+  // tourner pour le tonneau, glisser pour marcher ; double appui pour viser le pôle.
   let lookFrom = { az: 0, alt: 0 }
   let focalFrom = state.focalMm
   let rollFrom = state.roll

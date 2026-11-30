@@ -94,6 +94,15 @@ export function createMap(
 
   map.on('click', (e: L.LeafletMouseEvent) => onPick(e.latlng.lat, e.latlng.lng))
   map.on('dblclick', (e: L.LeafletMouseEvent) => onOpen(e.latlng.lat, e.latlng.lng))
+  // Appui long au doigt (le navigateur le signale comme un menu contextuel) : choisit le point, puis ouvre
+  // la vue 3D depuis celui-ci, comme le double appui. Le clic droit à la souris reste sans effet.
+  map.on('contextmenu', (e: L.LeafletMouseEvent) => {
+    const type = (e.originalEvent as Partial<PointerEvent>).pointerType
+    const touch = type ? type === 'touch' : matchMedia('(pointer: coarse)').matches
+    if (!touch) return
+    onPick(e.latlng.lat, e.latlng.lng)
+    onOpen(e.latlng.lat, e.latlng.lng)
+  })
 
   // Pollution lumineuse : couche de l'atlas et interrupteur, en haut à droite de la carte.
   const lpLayer = L.imageOverlay(

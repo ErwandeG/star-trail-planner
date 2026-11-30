@@ -1630,25 +1630,33 @@ html.night-red::after {
   pointer-events: none;
 }
 
-/* « Je suis ici » : en bas à droite de la carte, au-dessus du message. */
+/* « Je suis ici » : bouton rond en bas à droite de la carte, au-dessus du message. */
 .map-locate {
   position: absolute;
   right: 12px;
   bottom: 96px;
   z-index: 1001;
-  min-height: 44px;
-  padding: 8px 14px;
-  font: inherit;
-  font-weight: 600;
-  color: var(--accent-text);
-  background: var(--accent);
-  border: none;
-  border-radius: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  color: var(--text);
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 50%;
   box-shadow: 0 2px 8px rgb(0 0 0 / 0.3);
 }
 
+.map-locate .ico {
+  width: 24px;
+  height: 24px;
+}
+
+/* Recherche de la position en cours : l'icône passe en ambre. */
 .map-locate:disabled {
-  opacity: 0.6;
+  color: var(--accent);
 }
 
 /* Action secondaire du panneau (préparer pour le terrain). */
@@ -1833,9 +1841,9 @@ html.phone:not([data-tab='sky']) .sheet-head {
   border: none;
 }
 
-.phone-tabs button span {
-  font-size: 20px;
-  line-height: 1;
+.phone-tabs button .ico {
+  width: 22px;
+  height: 22px;
 }
 
 .phone-tabs button[aria-selected='true'] {

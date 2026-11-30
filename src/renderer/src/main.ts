@@ -24,11 +24,11 @@ const currentMeta = byId<HTMLParagraphElement>('current-meta')
 const mapEl = byId('map')
 const mapHint = byId('map-hint')
 const HINT = platform.touch
-  ? 'Touchez pour choisir le point · touchez deux fois pour voir le ciel en 3D.'
+  ? 'Touchez pour choisir le point · appui long ou double appui pour voir le ciel en 3D.'
   : 'Cliquez pour choisir le point · double-cliquez pour voir le ciel en 3D.'
 mapHint.textContent = HINT
 byId('open-sky-hint').textContent = platform.touch
-  ? 'À la nuit choisie dans le calendrier. Touchez deux fois la carte pour un autre point.'
+  ? 'À la nuit choisie dans le calendrier. Appui long sur la carte pour un autre point.'
   : 'À la nuit choisie dans le calendrier. Double-cliquez sur la carte pour un autre point.'
 byId('sky-export').hidden = !platform.canExportImage
 
