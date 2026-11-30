@@ -93,7 +93,14 @@ Le logo (`build/icon.png` et l'avant-plan de l'icône Android) se régénère av
 
 ## Licence
 
-Code sous licence [MIT](LICENSE). Données tierces, sous leur propre licence :
+Copyright © 2026 ErwandeG.
+
+Code sous licence [GNU Affero General Public License v3.0](LICENSE) ou toute version ultérieure
+(AGPL-3.0-or-later) : vous pouvez l'utiliser, le modifier et le redistribuer, à condition que toute
+version modifiée reste sous cette licence, avec son code source, y compris quand elle est proposée
+à distance par le réseau. Les versions jusqu'à la 0.7.2 ont été publiées sous licence MIT.
+
+Données tierces, sous leur propre licence :
 
 - catalogue d'étoiles `src/renderer/src/data/stars.json` : base HYG v4.1, licence CC BY-SA 4.0 ;
 - fond de carte, adresses, LiDAR HD, BD TOPO et MNT RGE ALTI : IGN, chargés en ligne depuis la
