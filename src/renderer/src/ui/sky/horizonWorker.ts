@@ -12,6 +12,7 @@ self.onmessage = (e: MessageEvent<{ id: number; params: HorizonParams }>) => {
     profile.ridges.buffer,
     profile.layers.buffer,
     profile.layerStart.buffer,
+    profile.shading.data.buffer,
     segments.buffer
   ])
 }

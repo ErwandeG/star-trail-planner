@@ -14,6 +14,8 @@ self.onmessage = (e: MessageEvent<{ id: number; job: TerrainJob }>) => {
     mesh.indices.buffer,
     mesh.elevation.buffer,
     mesh.contact.buffer,
+    mesh.shade.buffer,
+    mesh.lamp.buffer,
     mesh.outline.buffer
   ])
 }

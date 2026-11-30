@@ -12,6 +12,7 @@ import { buildingIndex, downsample, sampleGrid, type ElevationGrid } from './ele
 import { buildGroundMesh } from './groundMesh'
 import { hdGeometry, type HdBuildings } from './hdGeometry'
 import { lodBlockSize, lodFarFrom } from './lod'
+import { reliefShade, streetLight } from './shading'
 import { SurfaceKind } from './surface'
 import { EYE_HEIGHT_M } from './walk'
 
@@ -94,6 +95,10 @@ export interface TerrainMesh {
   elevation: Float32Array
   /** Assombrissement par sommet (1 = aucun) : sol au pied des bâtiments. */
   contact: Float32Array
+  /** Éclairage fixe du sol et des arbres (1 = sol plat) : estompage, creux et bosses. */
+  shade: Float32Array
+  /** Part de la lueur des lampadaires sur le sol (0 à 1) : rues oui, rase campagne non. */
+  lamp: Float32Array
   /** Arêtes des bâtiments à souligner : paires de points (x, y, z). */
   outline: Float32Array
   /** Part de la zone sans LiDAR, couverte par BD TOPO (0 à 1). */
@@ -138,8 +143,10 @@ function compactVertices(
   positions: Float32Array,
   kinds: Uint8Array,
   elevation: Float32Array,
-  contact: Float32Array
-): { positions: Float32Array; kinds: Uint8Array; indices: Uint32Array; elevation: Float32Array; contact: Float32Array } {
+  contact: Float32Array,
+  shade: Float32Array,
+  lamp: Float32Array
+): Pick<TerrainMesh, 'positions' | 'kinds' | 'indices' | 'elevation' | 'contact' | 'shade' | 'lamp'> {
   const remap = new Int32Array(kinds.length).fill(-1)
   let n = 0
   for (let t = 0; t < indices.length; t++) if (remap[indices[t]] < 0) remap[indices[t]] = n++
@@ -148,7 +155,9 @@ function compactVertices(
     kinds: new Uint8Array(n),
     indices: new Uint32Array(indices.length),
     elevation: new Float32Array(n),
-    contact: new Float32Array(n)
+    contact: new Float32Array(n),
+    shade: new Float32Array(n),
+    lamp: new Float32Array(n)
   }
   for (let i = 0; i < kinds.length; i++) {
     const j = remap[i]
@@ -159,6 +168,8 @@ function compactVertices(
     out.kinds[j] = kinds[i]
     out.elevation[j] = elevation[i]
     out.contact[j] = contact[i]
+    out.shade[j] = shade[i]
+    out.lamp[j] = lamp[i]
   }
   for (let t = 0; t < indices.length; t++) out.indices[t] = remap[indices[t]]
   return out
@@ -371,10 +382,18 @@ export function buildTerrain(
   // Ombre de contact : le sol s'assombrit au pied des bâtiments (sommets de la grille, en tête du sol).
   const contact = new Float32Array(nAll).fill(1)
   for (let i = 0; i < cols * rows; i++) if (nearBuilding[i]) contact[i] = CONTACT_SHADE
+  // Éclairage fixe du sol (même tête de maillage) ; les bâtiments gardent leur propre éclairage.
+  const surfaceRel = new Float32Array(cols * rows)
+  for (let i = 0; i < cols * rows; i++) surfaceRel[i] = positions[i * 3 + 1]
+  const shade = new Float32Array(nAll).fill(1)
+  shade.set(reliefShade(surfaceRel, groundRel, cols, rows, mns.res))
+  // Hors grille (flancs des arbres, bâtiments) : lueur entière, atténuée par la hauteur dans scene.ts.
+  const lamp = new Float32Array(nAll).fill(1)
+  lamp.set(streetLight((i) => buildingAt[i] >= 0, cols, rows, mns.res))
 
   const total = maskedCells + bld.footprintCells
   return {
-    ...compactVertices(allIndices, allPositions, allKinds, elevation, contact),
+    ...compactVertices(allIndices, allPositions, allKinds, elevation, contact, shade, lamp),
     outline: Float32Array.from(bld.lines),
     fallbackShare: total ? (fallbackCells + bld.fallbackCells) / total : 0,
     eyeAltitude
