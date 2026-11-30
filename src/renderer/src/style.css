@@ -538,11 +538,38 @@ html:not(.phone) .panel::-webkit-scrollbar {
     linear-gradient(#ffffff55, #ffffff55) center / 100% 1px no-repeat;
 }
 
-.sky-hud {
+/* Pastilles empilées en bas à gauche : réglages de la prise de vue, puis infos techniques du lieu. */
+.sky-info {
   position: absolute;
   bottom: 8px;
   left: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
   max-width: calc(100% - 16px);
+  pointer-events: none;
+}
+
+.sky-tech {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 5px;
+  color: var(--muted);
+}
+
+.sky-tech span:empty {
+  display: none;
+}
+
+/* Point médian entre les coordonnées et l'état des bâtiments, quand les deux sont affichés. */
+#sky-coords:not(:empty) + #sky-terrain:not(:empty)::before {
+  margin-right: 5px;
+  content: '·';
+}
+
+.sky-hud {
+  max-width: 100%;
   padding: 4px 10px;
   font-size: 12px;
   color: var(--text);
@@ -1887,10 +1914,24 @@ html.phone.sheet-open .sky-pill {
 }
 
 /* Téléphone : pastille de visée en haut à gauche (la pilule « Réglages » occupe le bas). */
-html.phone .sky-hud {
+html.phone .sky-info {
   top: 12px;
   right: 66px;
   bottom: auto;
+}
+
+/* Même pastille que sur ordinateur, sur une seule ligne. */
+html.phone .sky-hud:not(.sky-tech) {
+  white-space: nowrap;
+}
+
+/* Infos techniques : sur téléphone, seulement pour signaler une erreur (boussole, export…). */
+html.phone .sky-tech {
+  display: none;
+}
+
+html.phone .sky-tech:has(#sky-terrain[data-tone='error']) {
+  display: flex;
 }
 
 html.phone #sky-back,
@@ -1899,29 +1940,13 @@ html.phone .sky-keys {
   display: none;
 }
 
-/* Pas de nom de lieu sur téléphone : la place va aux boutons. La ligne d'état ne revient que pour
-   signaler une erreur (boussole indisponible, export impossible…). */
+/* Pas de nom de lieu sur téléphone : la place va aux boutons. */
 html.phone .sky-title {
   display: none;
 }
 
-html.phone .sky-title:has(#sky-terrain[data-tone='error']) {
-  display: flex;
-}
-
-html.phone #sky-terrain[data-tone='error'] {
-  white-space: normal;
-}
-
 html.phone #sky-place {
   display: none;
-}
-
-html.phone #sky-terrain {
-  overflow: hidden;
-  font-size: 11px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 html.phone .sky-summary {

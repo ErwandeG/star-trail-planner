@@ -122,10 +122,10 @@
                 </div>
               </div>
               <div class="ctrl">
-                <label for="duration">Durée de pose</label>
+                <label for="duration">Temps de pose</label>
                 <div class="ctrl-slider">
-                  <input id="duration" type="range" min="5" max="120" step="1" />
-                  <input id="duration-num" class="num" type="number" min="5" max="120" step="1" aria-label="Durée de pose en minutes" />
+                  <input id="duration" type="range" min="1" max="180" step="1" />
+                  <input id="duration-num" class="num" type="number" min="1" max="180" step="1" aria-label="Temps de pose en minutes" />
                   <span class="unit">min</span>
                 </div>
               </div>
@@ -276,8 +276,6 @@
                 <button id="sky-back" class="sky-btn sky-chip" type="button">← Carte</button>
                 <strong id="sky-place"></strong>
               </div>
-              <span id="sky-coords" class="sky-sub"></span>
-              <span id="sky-terrain" class="sky-sub"></span>
               <span id="sky-panel-summary" class="sky-sub sky-summary"></span>
               <details class="sky-keys">
                 <summary>Clavier</summary>
@@ -302,7 +300,14 @@
               <canvas id="sky-canvas"></canvas>
               <div id="sky-frame-mark" class="sky-frame-mark" aria-hidden="true" hidden></div>
               <div class="sky-cross" aria-hidden="true"></div>
-              <div id="sky-hud" class="sky-hud"></div>
+              <!-- Pastilles : réglages de la prise de vue, puis informations techniques du lieu chargé. -->
+              <div class="sky-info">
+                <div id="sky-hud" class="sky-hud"></div>
+                <div class="sky-hud sky-tech">
+                  <span id="sky-coords"></span>
+                  <span id="sky-terrain"></span>
+                </div>
+              </div>
             </div>
 
             <div id="sky-busy" class="sky-busy" role="status" aria-live="polite" hidden>

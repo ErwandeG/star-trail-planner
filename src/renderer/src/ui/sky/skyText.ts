@@ -39,18 +39,10 @@ export function focalEquivalentText(s: SkyState): string {
   return `(≈ ${Math.round(equivalentFocal(sensor, s.focalMm))} mm éq. 24×36, ×${crop.toLocaleString('fr-FR', { maximumFractionDigits: 2 })})`
 }
 
-/** Bandeau en bas de l'image : visée, champ, arc des filés, Lune. */
-export function hudLine(s: SkyState, f: FieldOfView, moon: MoonInfo): string {
-  const arc = s.durationMin * SIDEREAL_DEG_PER_MIN
-  const moonText =
-    moon.altitude > 0
-      ? `Lune ${Math.round(moon.fraction * 100)} %, à ${fmt1(moon.altitude)}° de hauteur`
-      : `Lune couchée (${Math.round(moon.fraction * 100)} %)`
-  const roll = s.roll ? `, rotation ${fmt1(s.roll)}°` : ''
-  return (
-    `Visée az ${Math.round(azimuth360(s.azimuth))}°, haut. ${fmt1(s.altitude)}°${roll} · Champ ${fmt1(f.h)}° × ${fmt1(f.v)}° · ` +
-    `Arc des filés ${fmt1(arc)}° · ${moonText}`
-  )
+/** Pastille sur l'image : focale, temps de pose, hauteur de l'œil. */
+export function hudLine(s: SkyState): string {
+  const eye = s.eyeHeight.toLocaleString('fr-FR', { maximumFractionDigits: 2 })
+  return `Focale ${Math.round(s.focalMm)} mm · Pose ${s.durationMin} min · Œil à ${eye} m du sol`
 }
 
 /** Réglages en une ligne, lisibles quand le panneau est replié. */

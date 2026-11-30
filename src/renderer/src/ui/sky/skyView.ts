@@ -391,7 +391,7 @@ export function setupSkyView(el: SkyElements, onClose: (observer: Observer) => v
 
   // --- Textes ---
   function renderHud(): void {
-    el.hud.textContent = hudLine(state, fov(), moonInfo)
+    el.hud.textContent = hudLine(state)
     el.starsOut.textContent = `≈ ${visibleCount.toLocaleString('fr-FR')} étoiles visibles sur la photo`
     // Ciel du lieu : jauge du ciel noir au centre-ville, type de ciel en clair.
     const s = sky()
@@ -715,9 +715,8 @@ export function setupSkyView(el: SkyElements, onClose: (observer: Observer) => v
   }).observe(el.stage)
 
   function showCoords(): void {
-    el.coords.textContent =
-      `${state.observer.lat.toFixed(5)}° N, ${state.observer.lon.toFixed(5)}° E · ` +
-      `œil à ${state.eyeHeight.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} m du sol`
+    el.coords.textContent = `${state.observer.lat.toFixed(5)}° N, ${state.observer.lon.toFixed(5)}° E`
+    renderHud()
   }
 
   // --- Chargements : volumes 3D autour du point, puis relief lointain ---

@@ -37,14 +37,8 @@ describe('textes de la vue', () => {
     )
   })
 
-  it('indique la rotation dans le bandeau seulement si elle n’est pas nulle', () => {
-    const s = state()
-    const f = { h: 73.7, v: 53.1 }
-    const moon = { fraction: 0.5, altitude: -3, azimuth: 0 }
-    expect(hudLine(s, f, moon)).not.toContain('rotation')
-    s.roll = 12.5
-    expect(hudLine(s, f, moon)).toContain('rotation 12,5°')
-    expect(hudLine(s, f, moon)).toContain('Lune couchée (50 %)')
+  it('résume dans la pastille la focale, le temps de pose et la hauteur de l’œil', () => {
+    expect(hudLine(state())).toBe('Focale 24 mm · Pose 30 min · Œil à 1,7 m du sol')
   })
 
   it('n’avertit pas pour une pose en pleine nuit, avertit si elle déborde au matin', () => {

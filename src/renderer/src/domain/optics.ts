@@ -109,8 +109,8 @@ export function roundFocal(focalMm: number): number {
   return Math.round(focalMm / 10) * 10
 }
 
-export const DURATION_MIN = 5
-export const DURATION_MAX = 120
+export const DURATION_MIN = 1
+export const DURATION_MAX = 180
 /** Rotation apparente du ciel : 360° par jour sidéral. */
 export const SIDEREAL_DEG_PER_MIN = 360 / (23.9344696 * 60)
 
