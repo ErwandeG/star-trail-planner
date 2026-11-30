@@ -5,7 +5,13 @@
  * croissante. L'angle sous lequel on voit chaque point tient compte de la rotondité de la Terre
  * et de la réfraction terrestre. La crête principale est l'angle maximal ; les crêtes
  * intermédiaires sont les sommets visibles suivis d'un creux (une vallée derrière).
+ * Chaque point de terrain vu reçoit aussi un estompage et une part de brume selon sa distance :
+ * c'est l'image du relief sous la crête. La lumière vient de la gauche de l'observateur, un peu en
+ * arrière, et suit la direction regardée : les versants tournés vers lui sont modelés quelle que
+ * soit la direction (une lumière fixe laisserait dans l'ombre tous les versants face au sud vus du sud).
  */
+import { hillshade } from './shading'
+
 export interface ReliefGrid {
   minX: number
   maxY: number
@@ -47,12 +53,37 @@ export interface HorizonProfile {
   ridges: Float32Array
   /**
    * Ce que l'on voit sous la crête, direction par direction : bandes [hauteur basse (°),
-   * hauteur haute (°), distance (m)] de bas en haut. Sert à éclaircir les plans lointains.
+   * hauteur haute (°), distance (m)] de bas en haut. Sert à dessiner la masse du relief.
    */
   layers: Float32Array
   /** Début des bandes de chaque direction dans `layers` (en bandes) ; n + 1 valeurs. */
   layerStart: Uint32Array
+  /**
+   * Image du terrain vu, une colonne par direction, une ligne par pas de hauteur angulaire,
+   * de `minAlt` (ligne 0) à `maxAlt` : deux octets par pixel, estompage / 2 (1 = plat → 128) puis brume (0 à 255).
+   * Sous `minAlt`, la ligne 0 se prolonge.
+   */
+  shading: { rows: number; minAlt: number; maxAlt: number; data: Uint8Array }
 }
+
+/** Part de brume d'un plan à la distance d (m), de 0 (proche) à 0,94 (presque fondu dans le ciel). */
+export function hazeAt(d: number): number {
+  // ≈ 8 % à 1 km, 30 % à 5 km, 60 % à 15 km, presque fondu au-delà de 50 km.
+  return 0.94 * (1 - Math.exp(-Math.max(0, d) / 14_000))
+}
+
+/** Image d'estompage : 40 lignes par degré, au plus 1 536 lignes ; pas plus bas que −60°. */
+const SHADING_ROWS_PER_DEG = 40
+const SHADING_MAX_ROWS = 1536
+const SHADING_FLOOR_DEG = -60
+/**
+ * Pente mesurée sur ± max(20 m, 0,6 % de la distance) : assez large pour lisser le grain des grilles
+ * et les changements de pas d'un anneau à l'autre, assez court pour garder ravins et éperons.
+ */
+const SLOPE_SPAN_MIN_M = 20
+const SLOPE_SPAN_PER_M = 0.006
+/** Deux points vus à la suite sont fondus l'un dans l'autre si leur brume diffère de moins de ça. */
+const SHADING_BLEND_HAZE = 0.04
 
 /** Bas des bandes : presque à la verticale, pour les vues plongeantes depuis un sommet ou une falaise. */
 const LAYER_FLOOR_DEG = -89
@@ -115,6 +146,10 @@ export function computeHorizon(p: HorizonParams): HorizonProfile {
   const ridges: number[] = []
   const layers: number[] = []
   const layerStart = new Uint32Array(n + 1)
+  // Terrain vu, direction par direction : [hauteur haute (°), brume, estompage] à la suite ; le bas
+  // de chaque morceau est le haut du précédent (le premier descend jusqu'au bas de l'image).
+  const seen: number[][] = []
+  let lowest = Infinity
   const angleAt = (h: number, d: number) => Math.atan2(h - curvatureDrop(d) - p.eyeAltitude, d) / DEG
 
   for (let i = 0; i < n; i++) {
@@ -139,6 +174,11 @@ export function computeHorizon(p: HorizonParams): HorizonProfile {
     let ld = 0
     let bin = Number.NaN
 
+    // Lumière : de côté, à gauche et un peu en arrière de l'observateur (azimut regardé − 105°) :
+    // assez rasante sur les versants qui lui font face pour en dessiner ravins et éperons.
+    const lightAz = ((i / n) * 360 - 105 + 360) % 360
+    const raySeen: number[] = []
+    seen.push(raySeen)
     let d = p.minDistance
     while (d <= p.maxDistance) {
       const x = p.x + dx * d
@@ -162,6 +202,9 @@ export function computeHorizon(p: HorizonParams): HorizonProfile {
             ld = d
             bin = b
           }
+          if (!Number.isFinite(best)) lowest = Math.min(lowest, surfAng)
+          // Estompage lu sur le sol nu, même dans la ville (MNS) : pentes des collines, pas grain des toits.
+          raySeen.push(surfAng, hazeAt(d), slopeShade(p.grids, x, y, Math.max(SLOPE_SPAN_MIN_M, d * SLOPE_SPAN_PER_M), lightAz))
           best = surfAng
           bestD = d
         }
@@ -202,6 +245,7 @@ export function computeHorizon(p: HorizonParams): HorizonProfile {
   }
   layerStart[n] = layers.length / 3
   return {
+    shading: shadingImage(seen, lowest, skyline),
     azimuths: n,
     skyline,
     skylineDistance,
@@ -209,6 +253,63 @@ export function computeHorizon(p: HorizonParams): HorizonProfile {
     layers: Float32Array.from(layers),
     layerStart
   }
+}
+
+/** Estompage du sol nu au point (x, y), pente mesurée sur ± `res` mètres (axes Lambert ≈ est, nord). */
+function slopeShade(grids: readonly ReliefGrid[], x: number, y: number, res: number, lightAz: number): number {
+  const e = reliefAt(grids, x + res, y, false).h
+  const w = reliefAt(grids, x - res, y, false).h
+  const nn = reliefAt(grids, x, y + res, false).h
+  const s = reliefAt(grids, x, y - res, false).h
+  if ([e, w, nn, s].some(Number.isNaN)) return 1
+  return hillshade((e - w) / (2 * res), (nn - s) / (2 * res), lightAz)
+}
+
+/** Remplit l'image d'estompage à partir du terrain vu, direction par direction. */
+function shadingImage(seen: number[][], lowest: number, skyline: Float32Array): HorizonProfile['shading'] {
+  let top = -Infinity
+  for (const a of skyline) if (a > top) top = a
+  const minAlt = Number.isFinite(lowest) ? Math.max(SHADING_FLOOR_DEG, lowest) : 0
+  const maxAlt = Math.max(minAlt + 1, Number.isFinite(top) ? top : minAlt + 1)
+  const rows = Math.min(SHADING_MAX_ROWS, Math.ceil((maxAlt - minAlt) * SHADING_ROWS_PER_DEG))
+  const n = seen.length
+  const data = new Uint8Array(n * rows * 2)
+  const rowAt = (a: number) => ((a - minAlt) / (maxAlt - minAlt)) * rows
+  for (let i = 0; i < n; i++) {
+    const ray = seen[i]
+    let from = 0
+    let lo = minAlt
+    for (let k = 0; k < ray.length; k += 3) {
+      const hi = ray[k]
+      const to = Math.max(0, Math.min(rows, Math.round(rowAt(hi))))
+      const haze = ray[k + 1]
+      const shade = ray[k + 2]
+      // Terrain continu depuis le point vu précédent (même plan) : dégradé de l'un à l'autre,
+      // plutôt qu'un aplat par point. Après une crête (plan plus lointain) : pas de fondu.
+      const blend = k > 0 && Math.abs(haze - ray[k - 2]) < SHADING_BLEND_HAZE
+      const span = Math.max(1e-6, rowAt(hi) - rowAt(lo))
+      // Au moins une ligne par morceau vu, sinon un versant très fin disparaîtrait.
+      for (let r = from; r < Math.max(to, from + 1) && r < rows; r++) {
+        const t = blend ? Math.min(1, Math.max(0, (r + 0.5 - rowAt(lo)) / span)) : 1
+        const sh = blend ? ray[k - 1] + (shade - ray[k - 1]) * t : shade
+        const hz = blend ? ray[k - 2] + (haze - ray[k - 2]) * t : haze
+        const o = (r * n + i) * 2
+        data[o] = Math.round(Math.min(255, (sh / 2) * 255))
+        data[o + 1] = Math.round(hz * 255)
+      }
+      from = Math.max(from, to)
+      lo = hi
+    }
+    // Au-dessus de la crête, la colonne reprend la teinte de son dernier point vu : le lissage entre
+    // colonnes voisines ne doit pas mêler du noir (pixels vides) aux versants d'une crête qui monte.
+    const last = (Math.max(0, Math.min(rows, from) - 1) * n + i) * 2
+    for (let r = from; r < rows; r++) {
+      const o = (r * n + i) * 2
+      data[o] = data[last]
+      data[o + 1] = data[last + 1]
+    }
+  }
+  return { rows, minAlt, maxAlt, data }
 }
 
 /**

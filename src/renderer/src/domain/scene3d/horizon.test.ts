@@ -121,4 +121,26 @@ describe('relief lointain', () => {
     expect(p.skylineDistance[0]).toBeLessThanOrEqual(5000)
     expect(p.skyline[0]).toBeLessThan(0.5)
   })
+
+  it('éclaire dans l’image d’estompage un versant tourné vers l’observateur', () => {
+    // Pente douce qui monte vers le nord entre 3 et 8 km : vue du sud, elle regarde l'observateur.
+    const g = grid((_x, y) => (y < 3000 ? 1000 : y < 8000 ? 1000 + (y - 3000) * 0.2 : 2000))
+    const p = computeHorizon({ ...base, grids: [g] })
+    const { rows, minAlt, maxAlt, data } = p.shading
+    expect(rows).toBeGreaterThan(0)
+    // Pixel du versant, vers le nord, à mi-hauteur entre le bas de l'image et la crête.
+    const row = Math.floor(((p.skyline[0] - 0.3 - minAlt) / (maxAlt - minAlt)) * rows)
+    const shade = (data[(row * 360 + 0) * 2] / 255) * 2
+    // Lumière de côté (à gauche, un peu derrière) : un versant face à l'observateur reste un peu éclairé.
+    expect(shade).toBeGreaterThan(1.02)
+    // Brume : un versant à quelques kilomètres, ni proche ni fondu.
+    expect(data[(row * 360 + 0) * 2 + 1]).toBeGreaterThan(30)
+  })
+
+  it('ne laisse aucun pixel vide dans l’image d’estompage, même au-dessus de la crête', () => {
+    // Crête qui monte vers l'est : les colonnes voisines n'ont pas la même hauteur de crête.
+    const g = grid((x, y) => (y > 4000 && y < 5000 ? 1000 + Math.max(0, x) * 0.1 : 1000))
+    const { rows, data } = computeHorizon({ ...base, grids: [g] }).shading
+    for (const az of [0, 30, 60]) for (let r = 0; r < rows; r++) expect(data[(r * 360 + az) * 2]).toBeGreaterThan(0)
+  })
 })

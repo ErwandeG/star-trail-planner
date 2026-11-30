@@ -8,7 +8,7 @@ import type { HorizonResult } from './horizonClient'
 
 /** Couleurs de la surface : sol, bâtiment, végétation, volume BD TOPO de repli. */
 export const SURFACE_COLORS: Record<number, [number, number, number]> = {
-  [SurfaceKind.Ground]: [0.14, 0.15, 0.18],
+  [SurfaceKind.Ground]: [0.11, 0.135, 0.19],
   [SurfaceKind.Building]: [0.42, 0.45, 0.5],
   [SurfaceKind.Vegetation]: [0.17, 0.28, 0.19],
   [SurfaceKind.Fallback]: [0.6, 0.39, 0.2]
@@ -20,7 +20,7 @@ export const SURFACE_COLORS: Record<number, [number, number, number]> = {
  * - HAZE : un plan très lointain, presque fondu dans la lueur du ciel à l'horizon ;
  * - SKY_ZENITH / SKY_HORIZON : le ciel, éclairci au ras de l'horizon par la lueur des villes.
  * Les volumes 3D s'éteignent vers SILHOUETTE au bord de leur cercle ; le relief part de
- * SILHOUETTE et s'éclaircit vers HAZE avec la distance (perspective atmosphérique).
+ * SILHOUETTE et s'éclaircit vers HAZE avec la distance (perspective atmosphérique, hazeAt).
  */
 const SILHOUETTE: [number, number, number] = [0.02, 0.027, 0.047]
 const HAZE: [number, number, number] = [0.075, 0.095, 0.15]
@@ -31,13 +31,6 @@ const hexOf = (c: [number, number, number]) =>
 /** Arêtes des volumes et liseré de la ville lointaine : même trait. */
 const OUTLINE_RGB: [number, number, number] = [0xb8 / 255, 0xc4 / 255, 0xd6 / 255]
 const OUTLINE_ALPHA = 0.3
-
-/** Plan du relief à la distance d (m) : de la silhouette proche vers la brume lointaine. */
-export function depthColor(d: number): [number, number, number] {
-  // ≈ 8 % à 1 km, 30 % à 5 km, 60 % à 15 km, presque fondu au-delà de 50 km.
-  const t = 0.94 * (1 - Math.exp(-Math.max(0, d) / 14_000))
-  return [0, 1, 2].map((k) => SILHOUETTE[k] + (HAZE[k] - SILHOUETTE[k]) * t) as [number, number, number]
-}
 
 /** Relief lointain : distance de dessin (devant les étoiles, à 5 000). */
 const RELIEF_RADIUS = 4000
@@ -77,6 +70,42 @@ const reliefVertex = /* glsl */ `
 const reliefFragment = /* glsl */ `
   varying vec4 vRgba;
   void main() { gl_FragColor = vRgba; }
+`
+/**
+ * Masse du relief lointain lue dans l'image d'estompage (voir computeHorizon) : direction du pixel
+ * → colonne (azimut) et ligne (hauteur angulaire). De SILHOUETTE vers HAZE selon la brume
+ * (hazeAt, d'après la distance) ; les versants tournés vers la lumière s'éclaircissent, les
+ * autres s'assombrissent, d'autant moins qu'ils sont loin.
+ */
+const shadedReliefVertex = /* glsl */ `
+  varying vec3 vDir;
+  void main() {
+    vDir = position;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }
+`
+const shadedReliefFragment = /* glsl */ `
+  uniform sampler2D shading;
+  uniform float minAlt;
+  uniform float maxAlt;
+  uniform float columns;
+  uniform vec3 silhouette;
+  uniform vec3 haze;
+  varying vec3 vDir;
+  void main() {
+    vec3 d = normalize(vDir);
+    float az = atan(d.x, -d.z) / 6.283185307;
+    float alt = degrees(asin(clamp(d.y, -1.0, 1.0)));
+    vec2 uv = vec2(az + 0.5 / columns, (alt - minAlt) / (maxAlt - minAlt));
+    vec4 t = texture2D(shading, uv);
+    float shade = t.r * 2.0;
+    float h = t.g;
+    vec3 col = mix(silhouette, haze, h);
+    // Lumière du ciel nocturne sur le terrain, modulée par l'estompage ; effacée par la brume au loin.
+    float k = 1.0 - h;
+    col += vec3(0.06, 0.075, 0.11) * max(0.0, 0.6 + 1.2 * (shade - 1.0)) * k;
+    gl_FragColor = vec4(col, 1.0);
+  }
 `
 
 /** Direction (azimut, hauteur en degrés) → point du repère three à la distance r. */
@@ -512,7 +541,8 @@ export class SkyScene {
    * Éclairage de nuit calculé par sommet, indépendant des lumières three.js
    * (le Soleil, qui éclaire la Lune, ne doit pas éclairer les façades) :
    * - lumière du ciel nocturne, surtout sur les toits ; façades nuancées selon leur orientation ;
-   * - lueur chaude de l'éclairage public, forte au ras du sol, éteinte vers 10 m ;
+   * - sol et arbres : estompage fixe (lumière du nord-ouest), creux plus sombres (voir shading.ts) ;
+   * - lueur chaude de l'éclairage public, forte au ras du sol, éteinte vers 10 m, dans les rues seulement ;
    * - ombres de contact au pied des murs et sur le sol autour des bâtiments ;
    * - brume de distance (la ville s'estompe dans le halo lumineux) ; arêtes soulignées.
    */
@@ -552,9 +582,15 @@ export class SkyScene {
       const elev = mesh.elevation[i]
       const isBuilding = kind === SurfaceKind.Building || kind === SurfaceKind.Fallback
       // Ciel nocturne : toits nettement plus clairs, façades est/ouest un peu plus que nord/sud.
-      const sky = 0.46 + 0.36 * ny + 0.16 * nx * (1 - ny)
-      // Éclairage public : lueur chaude près du sol, surtout sur les façades.
-      const glow = 0.62 * Math.exp(-elev / 7) * (1 - 0.55 * ny)
+      // Sol et arbres : éclairage fixe calculé sur la grille (estompage, creux et bosses).
+      // Arbres : côté ombragé bien moins sombre (le feuillage diffuse la lumière, pas de versant noir).
+      const shade = mesh.shade[i]
+      const treeShade = shade < 1 ? 1 - 0.35 * (1 - shade) : shade
+      const sky = isBuilding
+        ? 0.46 + 0.36 * ny + 0.16 * nx * (1 - ny)
+        : 0.82 * (kind === SurfaceKind.Vegetation ? treeShade : shade)
+      // Éclairage public : lueur chaude près du sol, surtout sur les façades ; au sol, dans les rues seulement.
+      const glow = 0.62 * Math.exp(-elev / 7) * (1 - 0.55 * ny) * (isBuilding ? 1 : mesh.lamp[i])
       // Ombre de contact : pied des murs, et sol autour des bâtiments.
       const contact = (isBuilding ? 0.6 + 0.4 * Math.min(1, elev / 3) : 1) * mesh.contact[i]
       // Bord du cercle : les lumières s'éteignent, la ville devient silhouette comme le relief derrière.
@@ -611,10 +647,12 @@ export class SkyScene {
   }
 
   private readonly relief = new THREE.Group()
+  private reliefTexture?: THREE.DataTexture
 
   /**
-   * Relief lointain : masse sombre sous la crête principale (elle cache les étoiles derrière),
-   * liseré lumineux le long de la crête, crêtes intermédiaires plus discrètes et estompées au loin.
+   * Relief lointain : masse sous la crête principale (elle cache les étoiles derrière), estompée
+   * et teintée par la brume selon l'image d'estompage ; liseré lumineux le long de la crête,
+   * crêtes intermédiaires plus discrètes et estompées au loin.
    */
   setHorizon(h: HorizonResult | null): void {
     for (const child of [...this.relief.children]) {
@@ -624,7 +662,11 @@ export class SkyScene {
       ;(obj.material as THREE.Material).dispose()
     }
     if (!this.relief.parent) this.sky.add(this.relief)
-    if (!h) return
+    if (!h) {
+      this.reliefTexture?.dispose()
+      this.reliefTexture = undefined
+      return
+    }
     const { profile, segments, maxDistance, urbanDistance } = h
     const n = profile.azimuths
     const azOf = (i: number) => (i / n) * 360
@@ -635,11 +677,10 @@ export class SkyScene {
     /** Crête de la ville (MNS) plutôt que du relief : même trait discret que les arêtes des volumes. */
     const isUrban = (d: number) => !Number.isNaN(d) && d <= urbanDistance
 
-    // Masse : pour chaque direction, une colonne de 0,1° faite des plans successifs du terrain vu,
-    // du plus proche (en bas, sombre) au plus lointain (en haut, éclairci par la brume).
+    // Masse : pour chaque direction, une colonne de 0,1° faite des plans successifs du terrain vu ;
+    // sa couleur vient de l'image d'estompage, lue pixel par pixel dans le shader.
     const total = profile.layerStart[n]
     const massPos = new Float32Array(total * 4 * 3)
-    const massCol = new Float32Array(total * 4 * 4)
     const massIdx = new Uint32Array(total * 6)
     let v = 0
     let t = 0
@@ -650,12 +691,10 @@ export class SkyScene {
         const lo = profile.layers[k * 3]
         const hi = profile.layers[k * 3 + 1]
         if (!(hi > lo)) continue
-        const [r, g, b] = depthColor(profile.layers[k * 3 + 2])
         massPos.set(dirTo(a0, lo, RELIEF_RADIUS), v * 3)
         massPos.set(dirTo(a1, lo, RELIEF_RADIUS), v * 3 + 3)
         massPos.set(dirTo(a0, hi, RELIEF_RADIUS), v * 3 + 6)
         massPos.set(dirTo(a1, hi, RELIEF_RADIUS), v * 3 + 9)
-        for (let c = 0; c < 4; c++) massCol.set([r, g, b, 1], (v + c) * 4)
         massIdx.set([v, v + 1, v + 2, v + 2, v + 1, v + 3], t)
         v += 4
         t += 6
@@ -663,11 +702,33 @@ export class SkyScene {
     }
     const massGeom = new THREE.BufferGeometry()
     massGeom.setAttribute('position', new THREE.BufferAttribute(massPos.subarray(0, v * 3), 3))
-    massGeom.setAttribute('rgba', new THREE.BufferAttribute(massCol.subarray(0, v * 4), 4))
     massGeom.setIndex(new THREE.BufferAttribute(massIdx.subarray(0, t), 1))
+    const sh = profile.shading
+    const shadingTex = new THREE.DataTexture(sh.data, n, sh.rows, THREE.RGFormat)
+    shadingTex.unpackAlignment = 2
+    shadingTex.wrapS = THREE.RepeatWrapping
+    shadingTex.wrapT = THREE.ClampToEdgeWrapping
+    shadingTex.magFilter = THREE.LinearFilter
+    shadingTex.minFilter = THREE.LinearFilter
+    shadingTex.generateMipmaps = false
+    shadingTex.needsUpdate = true
+    this.reliefTexture?.dispose()
+    this.reliefTexture = shadingTex
     const mass = new THREE.Mesh(
       massGeom,
-      new THREE.ShaderMaterial({ vertexShader: reliefVertex, fragmentShader: reliefFragment, side: THREE.DoubleSide })
+      new THREE.ShaderMaterial({
+        vertexShader: shadedReliefVertex,
+        fragmentShader: shadedReliefFragment,
+        side: THREE.DoubleSide,
+        uniforms: {
+          shading: { value: shadingTex },
+          minAlt: { value: sh.minAlt },
+          maxAlt: { value: sh.maxAlt },
+          columns: { value: n },
+          silhouette: { value: new THREE.Vector3(...SILHOUETTE) },
+          haze: { value: new THREE.Vector3(...HAZE) }
+        }
+      })
     )
     mass.frustumCulled = false
     mass.renderOrder = -2
