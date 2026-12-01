@@ -1259,6 +1259,67 @@ html:not(.phone) .panel::-webkit-scrollbar {
   font-size: 13px;
 }
 
+/* Nuits idéales à venir : une ligne par nuit, choisie d'un clic */
+#ideal-nights {
+  margin-top: 12px;
+}
+
+.ideal-night {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 8px;
+  width: 100%;
+  margin-top: 8px;
+  padding: 9px 10px;
+  font: inherit;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.ideal-night:hover {
+  background: rgb(255 255 255 / 0.03);
+}
+
+.ideal-night.is-selected {
+  border-color: var(--accent);
+}
+
+.ideal-pill {
+  align-self: start;
+  padding: 1px 7px;
+  font-size: 11px;
+  color: #fac775;
+  white-space: nowrap;
+  background: #3a2a08;
+  border-radius: 9px;
+}
+
+.ideal-pill.is-near {
+  color: var(--muted);
+  background: var(--border);
+}
+
+.ideal-sub {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.ideal-wide {
+  grid-column: 1 / -1;
+}
+
+/* Même barre de présence de la Lune que dans les cases du calendrier, ici sur toute la largeur. */
+.ideal-night .presence {
+  position: relative;
+  inset: auto;
+  grid-column: 1 / -1;
+  margin-top: 5px;
+}
+
 /* Couverture nuageuse de la nuit : une barre par heure sur une échelle de 0 à 100 % */
 .wx-strip-box {
   --axis: 34px;

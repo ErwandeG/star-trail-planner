@@ -164,7 +164,8 @@ const calendar = setupCalendar(
     next: byId('cal-next'),
     today: byId('cal-today'),
     grid: byId('cal-grid'),
-    detail: byId('night-detail')
+    detail: byId('night-detail'),
+    ideal: byId('ideal-nights')
   },
   currentPlace
 )
