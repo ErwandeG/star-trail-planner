@@ -108,6 +108,8 @@ Données tierces, sous leur propre licence :
 - prévisions météo : [Open-Meteo](https://open-meteo.com/) (licence CC BY 4.0) ;
 - pollution lumineuse : [atlas de David Lorenz](https://djlorenz.github.io/astronomy/lp/) (2025,
   d'après les données satellite VIIRS), réduit à la France (`src/renderer/src/data/lightpollution-fr*.png`) ;
+  l'image de la carte est découpée au contour des régions de France métropolitaine (ADMIN EXPRESS de
+  l'IGN, licence Etalab 2.0) ;
   aucune licence n'est indiquée sur le site de l'auteur, son accord est à obtenir avant toute diffusion large ;
 - bâtiments HD (en cours, Strasbourg) : [maquette 3D 2022 de l'Eurométropole de Strasbourg](https://data.strasbourg.eu/explore/dataset/odata3d_maquette_2022/),
   licence Etalab 2.0 ; seule la géométrie LoD2 (OBJ) est lue, par lecture partielle des archives
