@@ -240,7 +240,9 @@ export function buildTerrain(
   const showTrees = options.trees !== false
   const { cols, rows } = mns
   const ground0 = sampleGrid(mnt, observer.x, observer.y)
-  const eyeAltitude = (Number.isNaN(ground0) ? sampleGrid(mns, observer.x, observer.y) : ground0) + EYE_HEIGHT_M
+  // Sans aucune donnée sous l'observateur (ni sol ni surface), un sol plat à 0 m : la vue reste utilisable.
+  const ground00 = Number.isNaN(ground0) ? sampleGrid(mns, observer.x, observer.y) : ground0
+  const eyeAltitude = (Number.isNaN(ground00) ? 0 : ground00) + EYE_HEIGHT_M
   const touched = buildings.filter((b) => distanceToBuilding(b, observer.x, observer.y) <= radius)
   // Bâtiments couverts par la maquette HD : leur emprise reste au sol (MNT), sans murs ni toit LiDAR.
   const hd = options.hd

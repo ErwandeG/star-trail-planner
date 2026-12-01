@@ -12,10 +12,12 @@ const WMS = 'https://data.geopf.fr/wms-r'
 const WFS = 'https://data.geopf.fr/wfs/ows'
 const LAYERS = {
   mns: 'IGNF_LIDAR-HD_MNS_ELEVATION.ELEVATIONGRIDCOVERAGE.LAMB93',
-  mnt: 'IGNF_LIDAR-HD_MNT_ELEVATION.ELEVATIONGRIDCOVERAGE.LAMB93'
+  mnt: 'IGNF_LIDAR-HD_MNT_ELEVATION.ELEVATIONGRIDCOVERAGE.LAMB93',
+  /** MNT RGE ALTI (toute la France) : sol des zones que le LiDAR HD ne couvre pas encore. */
+  alti: 'ELEVATION.ELEVATIONGRIDCOVERAGE.HIGHRES'
 } as const
 
-/** Grille MNS ou MNT LiDAR HD (flottants 32 bits bruts), exactement sur la zone demandée. */
+/** Grille d'altitude (flottants 32 bits bruts), exactement sur la zone demandée. */
 async function fetchGrid(
   layer: keyof typeof LAYERS,
   minX: number,
@@ -130,6 +132,13 @@ export async function loadTerrain(
           }).catch(() => null)
         : Promise.resolve(null)
     ])
+    // Zone pas encore couverte par le LiDAR HD : le sol vient du RGE ALTI. Sans lui, l'altitude de
+    // l'œil serait inconnue et la vue resterait vide ; les bâtiments BD TOPO s'y posent aussi.
+    if (mnt.values.some(Number.isNaN)) {
+      report(0.85, 'Relief hors LiDAR HD (RGE ALTI)', true)
+      const alti = await fetchGrid('alti', ext.minX, ext.minY, ext.maxX, ext.maxY, res)
+      for (let i = 0; i < mnt.values.length; i++) if (Number.isNaN(mnt.values[i])) mnt.values[i] = alti.values[i]
+    }
     // Construction dans une tâche de fond : l'interface ne se fige pas pendant le calcul.
     report(0.85, 'Construction des volumes 3D', true)
     const mesh = await buildTerrainAsync({
