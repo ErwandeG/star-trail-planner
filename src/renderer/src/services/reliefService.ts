@@ -1,12 +1,12 @@
 import { toLambert93 } from '../domain/geo/lambert93'
-import { cleanNoData } from '../domain/scene3d/elevationGrid'
+import { cleanNoData, fillFromFallback } from '../domain/scene3d/elevationGrid'
 import type { ReliefGrid } from '../domain/scene3d/horizon'
 import { fetchCached } from './cache'
 
 const WMS = 'https://data.geopf.fr/wms-r'
 /** MNT RGE ALTI de l'IGN, complété hors de France (Italie, Suisse…) par la Géoplateforme. */
 const MAIN_LAYER = 'ELEVATION.ELEVATIONGRIDCOVERAGE.HIGHRES'
-/** Secours mondial si des pixels manquent. */
+/** Secours mondial si des pixels manquent (pays voisins) ; ses valeurs douteuses sont écartées. */
 const FALLBACK_LAYER = 'ELEVATION.ELEVATIONGRIDCOVERAGE.SRTM3'
 
 /** Anneaux de relief : plus on s'éloigne, plus le pas est grossier (une crête à 15 km n'a pas besoin de 5 m). */
@@ -83,7 +83,7 @@ async function fetchRing(cx: number, cy: number, half: number, res: number): Pro
   const values = await fetchRaw(MAIN_LAYER, minX, minY, maxX, maxY, cols, rows)
   if (values.some(Number.isNaN)) {
     const fallback = await fetchRaw(FALLBACK_LAYER, minX, minY, maxX, maxY, cols, rows)
-    for (let i = 0; i < values.length; i++) if (Number.isNaN(values[i])) values[i] = fallback[i]
+    fillFromFallback(values, fallback, cols, rows)
   }
   return { minX, maxY, res, cols, rows, values }
 }
