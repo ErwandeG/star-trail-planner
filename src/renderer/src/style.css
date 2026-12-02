@@ -748,10 +748,46 @@ html:not(.phone) .panel::-webkit-scrollbar {
 .wip {
   margin-left: 4px;
   padding: 0 5px;
+  font: inherit;
   font-size: 10px;
   color: #fbbf24;
+  background: none;
   border: 1px solid #78350f;
   border-radius: 4px;
+  cursor: help;
+}
+
+/* Villes disponibles en HD : au survol (souris) ou d'un appui sur « WIP » (téléphone). */
+.wip-wrap {
+  position: relative;
+}
+
+.wip-pop {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 30;
+  display: none;
+  padding: 8px 10px;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.5;
+  color: var(--text);
+  white-space: nowrap;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.4);
+}
+
+.wip-wrap.is-open .wip-pop {
+  display: block;
+}
+
+@media (hover: hover) {
+  .wip-wrap:hover .wip-pop {
+    display: block;
+  }
 }
 
 .seg-small button {

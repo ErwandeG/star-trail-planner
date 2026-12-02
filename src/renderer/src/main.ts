@@ -321,3 +321,19 @@ setupSearch(
     placeMap.showPlace(place)
   }
 )
+
+// Étiquette « WIP » des bâtiments HD : la liste des villes s'ouvre d'un appui (téléphone) ou au survol.
+for (const wrap of document.querySelectorAll<HTMLElement>('.wip-wrap')) {
+  const button = wrap.querySelector<HTMLButtonElement>('.wip')!
+  const setOpen = (open: boolean) => {
+    wrap.classList.toggle('is-open', open)
+    button.setAttribute('aria-expanded', String(open))
+  }
+  button.addEventListener('click', (e) => {
+    e.stopPropagation()
+    setOpen(!wrap.classList.contains('is-open'))
+  })
+  document.addEventListener('click', (e) => {
+    if (!wrap.contains(e.target as Node)) setOpen(false)
+  })
+}
