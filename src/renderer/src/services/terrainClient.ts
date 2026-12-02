@@ -1,6 +1,6 @@
 import type { Building } from '../domain/geo/buildings'
 import type { HdTileFrame } from '../domain/scene3d/hdModel'
-import { hdCovers } from '../domain/scene3d/hdModel'
+import { hdCoverage } from '../domain/scene3d/hdModel'
 import type { ElevationGrid } from '../domain/scene3d/elevationGrid'
 import { buildTerrain, type TerrainMesh } from '../domain/scene3d/terrain'
 
@@ -12,11 +12,20 @@ export interface TerrainJob {
   buildings: Building[]
   radius: number
   trees: boolean
-  hd?: { anchorX: number; anchorY: number; triangles: Float32Array; tiles: HdTileFrame[] }
+  hd?: {
+    anchorX: number
+    anchorY: number
+    triangles: Float32Array
+    tiles: HdTileFrame[]
+    coverRadius?: number
+    alignToGround?: boolean
+    clipToFootprints?: boolean
+  }
 }
 
+
 function buildInline(job: TerrainJob): TerrainMesh {
-  const hd = job.hd ? { ...job.hd, covers: (x: number, y: number) => hdCovers(job.hd!.tiles, x, y) } : undefined
+  const hd = job.hd ? { ...job.hd, covers: hdCoverage(job.hd) } : undefined
   return buildTerrain(job.observer, job.mns, job.mnt, job.buildings, job.radius, { trees: job.trees, hd })
 }
 

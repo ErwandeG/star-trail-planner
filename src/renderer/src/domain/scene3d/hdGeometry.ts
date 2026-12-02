@@ -10,6 +10,34 @@ export interface HdBuildings {
   /** Triangles [x − anchorX, y − anchorY, altitude] à la suite. */
   triangles: Float32Array
   covers(x: number, y: number): boolean
+  /** Hauteurs sur l'ellipsoïde (maillage de Lille) : décalage calé sur le sol de la scène. */
+  alignToGround?: boolean
+  /** Maillage de toute la surface : seuls les triangles posés sur un bâtiment sont gardés. */
+  clipToFootprints?: boolean
+}
+
+/** Hauteur minimale au-dessus du sol d'un triangle gardé dans un maillage de surface (rue, trottoir exclus). */
+const CLIP_MIN_HEIGHT_M = 0.8
+
+/**
+ * Décalage entre les hauteurs du maillage et les altitudes du sol : le sol est la part la plus basse
+ * des triangles presque horizontaux (rues, cours, places), dont on prend le 10e centile de l'écart.
+ */
+function groundOffset(hd: HdBuildings, groundAltitude: (x: number, y: number) => number): number {
+  const t = hd.triangles
+  const diffs: number[] = []
+  const step = Math.max(9, Math.floor(t.length / 9 / 20_000) * 9)
+  for (let i = 0; i < t.length; i += step) {
+    const ux = t[i + 3] - t[i], uy = t[i + 4] - t[i + 1], uz = t[i + 5] - t[i + 2]
+    const vx = t[i + 6] - t[i], vy = t[i + 7] - t[i + 1], vz = t[i + 8] - t[i + 2]
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx
+    if (Math.abs(nz) < 0.95 * Math.hypot(nx, ny, nz)) continue
+    const g = groundAltitude(hd.anchorX + (t[i] + t[i + 3] + t[i + 6]) / 3, hd.anchorY + (t[i + 1] + t[i + 4] + t[i + 7]) / 3)
+    if (!Number.isNaN(g)) diffs.push((t[i + 2] + t[i + 5] + t[i + 8]) / 3 - g)
+  }
+  if (diffs.length === 0) return 0
+  diffs.sort((a, b) => a - b)
+  return diffs[Math.floor(diffs.length * 0.1)]
 }
 
 /**
@@ -21,13 +49,17 @@ export function hdGeometry(
   observer: { x: number; y: number },
   radius: number,
   toScene: (x: number, y: number, h: number) => [number, number, number],
-  groundAltitude: (x: number, y: number) => number
+  groundAltitude: (x: number, y: number) => number,
+  /** Le point (Lambert 93) est-il sur un bâtiment ? Sert au tri d'un maillage de surface. */
+  onBuilding?: (x: number, y: number) => boolean
 ): { positions: Float32Array; kinds: Uint8Array; elevations: Float32Array; count: number; lines: number[] } {
   const o = toScene(observer.x, observer.y, 0)
   const ex = toScene(observer.x + 100, observer.y, 0)
   const ey = toScene(observer.x, observer.y + 100, 0)
   const reach = radius + 60
   const t = hd.triangles
+  const offset = hd.alignToGround ? groundOffset(hd, groundAltitude) : 0
+  const clip = hd.clipToFootprints && onBuilding
   const positions: number[] = []
   const elevations: number[] = []
   for (let i = 0; i < t.length; i += 9) {
@@ -35,12 +67,17 @@ export function hdGeometry(
     const cy = hd.anchorY + (t[i + 1] + t[i + 4] + t[i + 7]) / 3
     if (Math.hypot(cx - observer.x, cy - observer.y) > reach) continue
     const ground = groundAltitude(cx, cy)
+    if (clip) {
+      const above = (t[i + 2] + t[i + 5] + t[i + 8]) / 3 - offset - ground
+      if (!onBuilding(cx, cy) || !(above > CLIP_MIN_HEIGHT_M)) continue
+    }
     for (let k = i; k < i + 9; k += 3) {
+      const h = t[k + 2] - offset
       const dx = (hd.anchorX + t[k] - observer.x) / 100
       const dy = (hd.anchorY + t[k + 1] - observer.y) / 100
-      const [, y0] = toScene(observer.x, observer.y, t[k + 2])
+      const [, y0] = toScene(observer.x, observer.y, h)
       positions.push(o[0] + dx * (ex[0] - o[0]) + dy * (ey[0] - o[0]), y0, o[2] + dx * (ex[2] - o[2]) + dy * (ey[2] - o[2]))
-      elevations.push(Number.isNaN(ground) ? 10 : Math.max(0, t[k + 2] - ground))
+      elevations.push(Number.isNaN(ground) ? 10 : Math.max(0, h - ground))
     }
   }
   const count = positions.length / 3
@@ -49,7 +86,8 @@ export function hdGeometry(
     kinds: new Uint8Array(count).fill(SurfaceKind.Building),
     elevations: Float32Array.from(elevations),
     count,
-    lines: featureEdges(positions)
+    // Maillage photogrammétrique : surface irrégulière, ses plis souligneraient chaque pierre.
+    lines: hd.clipToFootprints ? [] : featureEdges(positions)
   }
 }
 

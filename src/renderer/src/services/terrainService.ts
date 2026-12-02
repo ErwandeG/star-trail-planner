@@ -6,6 +6,7 @@ import type { WalkContext } from '../domain/scene3d/walk'
 import { localFrame } from '../domain/geo/local'
 import { describeFetchError, fetchCached } from './cache'
 import { loadHdBuildings } from './hdService'
+import { loadLilleMesh } from './meshService'
 import { buildTerrainAsync } from './terrainClient'
 
 const WMS = 'https://data.geopf.fr/wms-r'
@@ -40,6 +41,11 @@ async function fetchGrid(
   const values = new Float32Array(cols * rows)
   for (let i = 0; i < values.length; i++) values[i] = view.getFloat32(i * 4, true)
   return { minX, maxY, res, cols, rows, values: cleanNoData(values) }
+}
+
+/** Métropole européenne de Lille (à 25 km de Lille au plus) : maillage 3D 2020 plutôt que maquette de Strasbourg. */
+function inLille(lat: number, lon: number): boolean {
+  return Math.hypot((lat - 50.64) * 111, (lon - 3.08) * 71) < 25
 }
 
 /** Taille des pages du WFS : à 500 m, un centre-ville compte plusieurs milliers de bâtiments. */
@@ -123,9 +129,10 @@ export async function loadTerrain(
         parts.mnt = f
         update()
       }),
-      // Bâtiments HD (Strasbourg) : un échec n'empêche pas la vue, on garde alors les bâtiments reconstruits.
+      // Bâtiments HD (Strasbourg, ou maillage de la métropole lilloise) : un échec n'empêche pas la vue,
+      // on garde alors les bâtiments reconstruits.
       withHd
-        ? loadHdBuildings(geo.lat, geo.lon, radius, (done, total) => {
+        ? (inLille(geo.lat, geo.lon) ? loadLilleMesh : loadHdBuildings)(geo.lat, geo.lon, radius, (done, total) => {
             parts.hd = total ? done / total : 0
             parts.hdText = `Bâtiments HD : ${done} / ${total} fichiers`
             update()
@@ -148,7 +155,17 @@ export async function loadTerrain(
       buildings,
       radius,
       trees: options.trees !== false,
-      hd: hd ? { anchorX: hd.anchorX, anchorY: hd.anchorY, triangles: hd.triangles, tiles: hd.tiles } : undefined
+      hd: hd
+        ? {
+            anchorX: hd.anchorX,
+            anchorY: hd.anchorY,
+            triangles: hd.triangles,
+            tiles: hd.tiles,
+            coverRadius: hd.coverRadius,
+            alignToGround: hd.alignToGround,
+            clipToFootprints: hd.clipToFootprints
+          }
+        : undefined
     })
     return {
       status: 'ok',
