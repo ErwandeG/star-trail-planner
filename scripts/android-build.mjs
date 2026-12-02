@@ -1,7 +1,7 @@
 // Construit l'APK Android : interface (electron-vite), copie dans android/ (Capacitor), puis Gradle.
 // Usage : node scripts/android-build.mjs [debug|release]   (release par défaut)
 // L'APK release est signé si keystore.properties existe à la racine du dépôt (voir keystore.properties.example),
-// et copié dans dist/StarTrailPlanner-<version>-android.apk.
+// et copié dans dist/StarTrailPlannerFrance-<version>-android.apk.
 import { execFileSync, execSync } from 'node:child_process'
 import { copyFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -41,6 +41,6 @@ const outDir = join(root, 'android', 'app', 'build', 'outputs', 'apk', variant)
 const signed = join(outDir, `app-${variant}.apk`)
 const apk = existsSync(signed) ? signed : join(outDir, `app-${variant}-unsigned.apk`)
 mkdirSync(join(root, 'dist'), { recursive: true })
-const target = join(root, 'dist', `StarTrailPlanner-${version}-android${variant === 'debug' ? '-debug' : ''}.apk`)
+const target = join(root, 'dist', `StarTrailPlannerFrance-${version}-android${variant === 'debug' ? '-debug' : ''}.apk`)
 copyFileSync(apk, target)
 console.log(`\nAPK : ${target}${apk.endsWith('-unsigned.apk') ? ' (NON SIGNÉ : keystore.properties absent)' : ''}`)

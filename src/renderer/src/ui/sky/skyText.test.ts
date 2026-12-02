@@ -50,6 +50,6 @@ describe('textes de la vue', () => {
   })
 
   it('nomme le fichier exporté avec la date, l’heure et la focale', () => {
-    expect(captureFileName(state())).toBe('star-trail-planner-20261126-1900-24mm.png')
+    expect(captureFileName(state())).toBe('star-trail-planner-france-20261126-1900-24mm.png')
   })
 })

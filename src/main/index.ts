@@ -11,7 +11,7 @@ function createWindow(): void {
     height: 820,
     minWidth: 800,
     minHeight: 560,
-    title: 'Star Trail Planner',
+    title: 'Star Trail Planner France',
     autoHideMenuBar: true,
     // Une fois empaquetée, l'appli prend l'icône de l'exécutable ; en développement, celle du dépôt.
     ...(app.isPackaged ? {} : { icon: join(__dirname, '../../build/icon.png') }),

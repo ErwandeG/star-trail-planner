@@ -18,10 +18,10 @@
     "android:apk": "node scripts/android-build.mjs release"
   },
   "author": "ErwandeG",
-  "homepage": "https://github.com/ErwandeG/star-trail-planner",
+  "homepage": "https://github.com/ErwandeG/star-trail-planner-france",
   "build": {
     "appId": "io.github.erwandeg.circumpolaire",
-    "productName": "Star Trail Planner",
+    "productName": "Star Trail Planner France",
     "electronLanguages": [
       "fr",
       "en-US"
@@ -44,8 +44,8 @@
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
-      "shortcutName": "Star Trail Planner",
-      "artifactName": "StarTrailPlanner-${version}-installation.${ext}"
+      "shortcutName": "Star Trail Planner France",
+      "artifactName": "StarTrailPlannerFrance-${version}-installation.${ext}"
     },
     "linux": {
       "target": [
@@ -55,10 +55,10 @@
       "category": "Science",
       "maintainer": "ErwandeG <91877730+ErwandeG@users.noreply.github.com>",
       "synopsis": "Préparation de photos circumpolaires en ville",
-      "artifactName": "StarTrailPlanner-${version}-linux-${arch}.${ext}"
+      "artifactName": "StarTrailPlannerFrance-${version}-linux-${arch}.${ext}"
     },
     "portable": {
-      "artifactName": "StarTrailPlanner-${version}-portable.${ext}"
+      "artifactName": "StarTrailPlannerFrance-${version}-portable.${ext}"
     }
   },
   "dependencies": {

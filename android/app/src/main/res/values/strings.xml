@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">Star Trail Planner</string>
-    <string name="title_activity_main">Star Trail Planner</string>
+    <string name="app_name">Star Trail Planner France</string>
+    <string name="title_activity_main">Star Trail Planner France</string>
     <string name="package_name">io.github.erwandeg.startrailplanner</string>
     <string name="custom_url_scheme">io.github.erwandeg.startrailplanner</string>
 </resources>

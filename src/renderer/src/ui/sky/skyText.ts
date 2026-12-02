@@ -98,5 +98,5 @@ export function captureInfo(s: SkyState, f: FieldOfView, moon: MoonInfo): Captur
 export function captureFileName(s: SkyState): string {
   const d = parisDayOf(s.start)
   const t = formatParisTime(s.start).replace(':', '')
-  return `star-trail-planner-${d.year}${pad(d.month)}${pad(d.day)}-${t}-${roundFocal(s.focalMm)}mm.png`
+  return `star-trail-planner-france-${d.year}${pad(d.month)}${pad(d.day)}-${t}-${roundFocal(s.focalMm)}mm.png`
 }

@@ -6,7 +6,7 @@ import type { CapacitorConfig } from '@capacitor/cli'
  */
 const config: CapacitorConfig = {
   appId: 'io.github.erwandeg.startrailplanner',
-  appName: 'Star Trail Planner',
+  appName: 'Star Trail Planner France',
   webDir: 'out/renderer',
   server: {
     // Interface servie depuis l'APK uniquement, en https://localhost : aucune adresse distante

@@ -20,7 +20,7 @@ export function androidPlatform(): Platform {
       if (!data) throw new Error('Image impossible à produire')
       const file = await Filesystem.writeFile({ path: fileName, data, directory: Directory.Cache })
       try {
-        await Share.share({ title: 'Star Trail Planner', files: [file.uri], dialogTitle: 'Partager l’image' })
+        await Share.share({ title: 'Star Trail Planner France', files: [file.uri], dialogTitle: 'Partager l’image' })
       } catch (e) {
         // Partage annulé par l'utilisateur : rien à signaler.
         if (!/cancel/i.test((e as Error).message)) throw e

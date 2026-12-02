@@ -1,15 +1,22 @@
-# Star Trail Planner
+# Star Trail Planner France
 
 Préparer une photo circumpolaire (filés d'étoiles autour de l'étoile polaire) en ville ou en
 montagne : trouver les nuits favorables, puis voir depuis un point précis de la rue ce que
 cadrera l'appareil.
 
-Application pour **Windows**, **Linux** et **Android**, en français, pour la France métropolitaine.
-Anciennement « Circumpolaire ».
+Application pour **Windows**, **Linux** et **Android**, en français, **pour la France métropolitaine**
+(Corse comprise) : elle s'appuie sur les données de l'IGN (carte, adresses, LiDAR HD, relief).
+Anciennement « Star Trail Planner » et « Circumpolaire ».
+
+![Carte, lieu de calcul et calendrier lunaire avec la météo, à Strasbourg](docs/carte.webp)
+
+![Vue 3D rue Mercière à Strasbourg : filés d'étoiles autour de la Polaire, au-dessus de la cathédrale (bâtiments HD)](docs/vue-3d-strasbourg.webp)
+
+![Vue 3D en montagne près de La Garde : filés d'étoiles au-dessus du relief lointain](docs/vue-3d-montagne.webp)
 
 ## Téléchargement
 
-Les versions publiées sont sur la page [Releases](https://github.com/ErwandeG/star-trail-planner/releases) :
+Les versions publiées sont sur la page [Releases](https://github.com/ErwandeG/star-trail-planner-france/releases) :
 
 - **Windows 10 ou 11 (64 bits)** : installateur (`-installation.exe`, réglages conservés d'une version
   à l'autre) ou version portable (`-portable.exe`). L'application n'est pas signée : à la première
@@ -76,7 +83,8 @@ src/renderer/src/
   ui/mobile/              mise en page du téléphone (onglets, tiroir des réglages)
   ui/sky/                 vue du ciel (three.js), gestes, visée au téléphone, déplacement
 android/                  projet Android (Capacitor)
-scripts/                  catalogue d'étoiles, logo, compilation Android
+scripts/                  catalogue d'étoiles, logo, compilation Android, capture de la carte
+docs/                     captures d'écran du README
 ```
 
 ## Catalogue d'étoiles
