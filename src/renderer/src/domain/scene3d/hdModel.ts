@@ -122,3 +122,14 @@ export function hdCovers(tiles: readonly HdTileFrame[], x: number, y: number): b
   }
   return false
 }
+
+/** Couverture des bâtiments HD : un cercle autour de l'ancre (maillage de Lille) ou des dalles (Strasbourg). */
+export function hdCoverage(hd: {
+  anchorX: number
+  anchorY: number
+  tiles: readonly HdTileFrame[]
+  coverRadius?: number
+}): (x: number, y: number) => boolean {
+  const r = hd.coverRadius
+  return r !== undefined ? (x, y) => Math.hypot(x - hd.anchorX, y - hd.anchorY) <= r : (x, y) => hdCovers(hd.tiles, x, y)
+}

@@ -31,6 +31,12 @@ export interface HdGeometry {
   /** Le point (Lambert 93) est-il dans une dalle qui a des bâtiments HD ? */
   covers(x: number, y: number): boolean
   tileCount: number
+  /** Maillage d'un seul tenant autour du point (Lille) : couvert jusqu'à ce rayon, plutôt que par dalles. */
+  coverRadius?: number
+  /** Hauteurs sur l'ellipsoïde plutôt qu'altitudes : calées sur le sol à la construction. */
+  alignToGround?: boolean
+  /** Maillage de toute la surface : on n'en garde que les bâtiments (emprises BD TOPO). */
+  clipToFootprints?: boolean
 }
 
 /** Lecture partielle d'un fichier distant (le serveur des dalles accepte les requêtes « Range »). */

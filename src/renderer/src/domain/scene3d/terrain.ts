@@ -354,7 +354,15 @@ export function buildTerrain(
   const keptIndex = touched.map((b, k) => (replaced[k] ? -1 : kept.push(b) - 1))
   const keptAt = buildingAt.map((k) => (k >= 0 ? keptIndex[k] : -1))
   const bld = reconstructedBuildings(kept, keptAt, mns, observer, far, groundAltitude, toScene)
-  const hdMesh = hd ? hdGeometry(hd, observer, radius, toScene, groundAltitude) : null
+  // Maillage de surface (Lille) : on n'en garde que ce qui est sur une emprise, ou à 1 m de ses murs.
+  const onBuilding = (x: number, y: number) => {
+    const c = Math.floor((x - mns.minX) / mns.res)
+    const r = Math.floor((mns.maxY - y) / mns.res)
+    if (c < 0 || r < 0 || c >= cols || r >= rows) return false
+    const i = r * cols + c
+    return buildingAt[i] >= 0 || nearBuilding[i] === 1
+  }
+  const hdMesh = hd ? hdGeometry(hd, observer, radius, toScene, groundAltitude, onBuilding) : null
   if (hdMesh) {
     const n0 = bld.kinds.length
     for (let i = 0; i < hdMesh.count; i++) {
