@@ -27,7 +27,7 @@ jobs:
       # Empreinte SHA-256 du certificat de signature attendu : un APK signé par une autre clé est refusé.
       EXPECTED_CERT_SHA256: bbd17896f05dc572fe6f37d2cf6aeaa84f3302ff05386a97818d3b9e441fecc0
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ env.TAG }}
 
