@@ -89,6 +89,24 @@ export async function cachePut(key: string, value: ArrayBuffer): Promise<void> {
   scheduleTrim()
 }
 
+/** Supprime toutes les entrées dont la clé commence par `prefix` (anciens formats d'une donnée). */
+export async function cacheDeletePrefix(prefix: string): Promise<void> {
+  const db = await openDb()
+  if (!db) return
+  await new Promise<void>((resolve) => {
+    try {
+      const tx = db.transaction([STORE, META], 'readwrite')
+      const keys = IDBKeyRange.bound(prefix, prefix + '￿')
+      tx.objectStore(STORE).delete(keys)
+      tx.objectStore(META).delete(keys)
+      tx.oncomplete = () => resolve()
+      tx.onerror = () => resolve()
+    } catch {
+      resolve()
+    }
+  })
+}
+
 let trimTimer: ReturnType<typeof setTimeout> | undefined
 function scheduleTrim(): void {
   clearTimeout(trimTimer)

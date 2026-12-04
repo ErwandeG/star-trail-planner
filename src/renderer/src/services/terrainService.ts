@@ -7,6 +7,8 @@ import { localFrame } from '../domain/geo/local'
 import { describeFetchError, fetchCached } from './cache'
 import { loadHdBuildings } from './hdService'
 import { loadLilleMesh } from './meshService'
+import { loadMontpellierBuildings } from './montpellierService'
+import { zonesNear } from '../domain/scene3d/montpellierZones'
 import { buildTerrainAsync } from './terrainClient'
 
 const WMS = 'https://data.geopf.fr/wms-r'
@@ -46,6 +48,14 @@ async function fetchGrid(
 /** Métropole européenne de Lille (à 25 km de Lille au plus) : maillage 3D 2020 plutôt que maquette de Strasbourg. */
 function inLille(lat: number, lon: number): boolean {
   return Math.hypot((lat - 50.64) * 111, (lon - 3.08) * 71) < 25
+}
+
+/** Source des bâtiments HD selon le lieu : Lille, Montpellier, sinon Strasbourg (null hors de sa maquette). */
+function hdLoader(lat: number, lon: number, radius: number): typeof loadHdBuildings {
+  if (inLille(lat, lon)) return loadLilleMesh
+  const p = toLambert93(lat, lon)
+  if (zonesNear(p.x, p.y, radius + 60).length > 0) return loadMontpellierBuildings
+  return loadHdBuildings
 }
 
 /** Taille des pages du WFS : à 500 m, un centre-ville compte plusieurs milliers de bâtiments. */
@@ -132,7 +142,7 @@ export async function loadTerrain(
       // Bâtiments HD (Strasbourg, ou maillage de la métropole lilloise) : un échec n'empêche pas la vue,
       // on garde alors les bâtiments reconstruits.
       withHd
-        ? (inLille(geo.lat, geo.lon) ? loadLilleMesh : loadHdBuildings)(geo.lat, geo.lon, radius, (done, total) => {
+        ? hdLoader(geo.lat, geo.lon, radius)(geo.lat, geo.lon, radius, (done, total) => {
             parts.hd = total ? done / total : 0
             parts.hdText = `Bâtiments HD : ${done} / ${total} fichiers`
             update()
