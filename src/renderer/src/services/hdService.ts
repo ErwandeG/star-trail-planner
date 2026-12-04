@@ -8,6 +8,7 @@ import {
   parseZipDirectory,
   hdCovers,
   tileOrigin,
+  type HdCoverMask,
   type HdTileFrame,
   type ZipEntry
 } from '../domain/scene3d/hdModel'
@@ -33,6 +34,8 @@ export interface HdGeometry {
   tileCount: number
   /** Maillage d'un seul tenant autour du point (Lille) : couvert jusqu'à ce rayon, plutôt que par dalles. */
   coverRadius?: number
+  /** Maquette qui ne couvre qu'une partie de la ville (Clermont) : cases qui ont des bâtiments HD. */
+  coverMask?: HdCoverMask
   /** Hauteurs sur l'ellipsoïde plutôt qu'altitudes : calées sur le sol à la construction. */
   alignToGround?: boolean
   /** Maillage de toute la surface : on n'en garde que les bâtiments (emprises BD TOPO). */

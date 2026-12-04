@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { entryData, parseObjTriangles, parseZipDirectory, tileOrigin } from './hdModel'
+import { coverMaskFrom, entryData, hdCoverage, maskCovers, parseObjTriangles, parseZipDirectory, tileOrigin } from './hdModel'
 
 /** Petite archive zip (une entrée stockée, non compressée) construite à la main. */
 function tinyZip(name: string, data: string): Uint8Array {
@@ -60,5 +60,20 @@ describe('bâtiments HD (maquette 3D de Strasbourg)', () => {
 
   it('lit le coin d’une dalle dans son nom', () => {
     expect(tileOrigin('2049974400_7275240000')).toEqual({ x: 2049974.4, y: 7275240 })
+  })
+
+  it('marque les cases qui ont des bâtiments HD, élargies d’une case, et rien ailleurs', () => {
+    // Un triangle centré à 50 m à l'est de l'ancre (1000, 2000).
+    const t = [49, -1, 0, 51, -1, 0, 50, 2, 0]
+    const mask = coverMaskFrom(t, 1000, 2000, 200)
+    expect(maskCovers(mask, 1050, 2000)).toBe(true)
+    expect(maskCovers(mask, 1050 + 25, 2000)).toBe(true)
+    expect(maskCovers(mask, 1000, 2000)).toBe(false)
+    expect(maskCovers(mask, 1050, 2100)).toBe(false)
+    expect(maskCovers(mask, 5000, 2000)).toBe(false)
+    // Le masque prime sur le cercle.
+    const covers = hdCoverage({ anchorX: 1000, anchorY: 2000, tiles: [], coverRadius: 260, coverMask: mask })
+    expect(covers(1000, 2000)).toBe(false)
+    expect(covers(1050, 2000)).toBe(true)
   })
 })

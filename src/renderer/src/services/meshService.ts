@@ -22,14 +22,14 @@ async function json(uri: string): Promise<TileNode> {
  * Triangles d'une tuile ; une copie en cache incomplète (téléchargement interrompu) est retéléchargée.
  * Une tuile illisible est ignorée plutôt que de priver la vue de tout le maillage.
  */
-async function tileTriangles(url: string, origin: [number, number, number]): Promise<Float32Array> {
+async function tileTriangles(url: string, origin: [number, number, number], matrix?: number[]): Promise<Float32Array> {
   try {
-    return b3dmTriangles(await fetchCached(url), origin)
+    return b3dmTriangles(await fetchCached(url), origin, matrix)
   } catch {
     try {
       const res = await fetch(url)
       const buf = await res.arrayBuffer()
-      const tri = b3dmTriangles(buf, origin)
+      const tri = b3dmTriangles(buf, origin, matrix)
       void cachePut(url, buf)
       return tri
     } catch {
@@ -38,17 +38,17 @@ async function tileTriangles(url: string, origin: [number, number, number]): Pro
   }
 }
 
-/** Maillage autour du point jusqu'au rayon (plus 60 m), ou null hors de la métropole lilloise. */
-export async function loadLilleMesh(
+/**
+ * Télécharge et lit des tuiles b3dm (`PARALLEL` à la fois), puis passe leurs triangles en Lambert 93,
+ * relatifs au point (lat, lon), avec la hauteur sur l'ellipsoïde.
+ */
+export async function b3dmToLambert(
+  tiles: { url: string; matrix?: number[] }[],
   lat: number,
   lon: number,
-  radius: number,
+  origin: [number, number, number],
   onProgress?: (done: number, total: number) => void
-): Promise<HdGeometry | null> {
-  const origin = toEcef(lat, lon, 60)
-  const root = await json(ROOT)
-  const tiles = await selectTiles(root, origin, radius + 60, json)
-  if (tiles.length === 0) return null
+): Promise<{ anchor: { x: number; y: number }; triangles: Float32Array }> {
   onProgress?.(0, tiles.length)
   const parts: Float32Array[] = new Array(tiles.length)
   let next = 0
@@ -56,7 +56,7 @@ export async function loadLilleMesh(
   async function worker(): Promise<void> {
     while (next < tiles.length) {
       const k = next++
-      parts[k] = await tileTriangles(BASE + tiles[k], origin)
+      parts[k] = await tileTriangles(tiles[k].url, origin, tiles[k].matrix)
       onProgress?.(++done, tiles.length)
     }
   }
@@ -74,6 +74,27 @@ export async function loadLilleMesh(
       triangles[w++] = h
     }
   }
+  return { anchor, triangles }
+}
+
+/** Maillage autour du point jusqu'au rayon (plus 60 m), ou null hors de la métropole lilloise. */
+export async function loadLilleMesh(
+  lat: number,
+  lon: number,
+  radius: number,
+  onProgress?: (done: number, total: number) => void
+): Promise<HdGeometry | null> {
+  const origin = toEcef(lat, lon, 60)
+  const root = await json(ROOT)
+  const tiles = await selectTiles(root, origin, radius + 60, json)
+  if (tiles.length === 0) return null
+  const { anchor, triangles } = await b3dmToLambert(
+    tiles.map((t) => ({ url: BASE + t })),
+    lat,
+    lon,
+    origin,
+    onProgress
+  )
   if (triangles.length === 0) return null
   const reach = radius + 60
   return {

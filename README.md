@@ -119,6 +119,12 @@ Données tierces, sous leur propre licence :
   l'image de la carte est découpée au contour des régions de France métropolitaine (ADMIN EXPRESS de
   l'IGN, licence Etalab 2.0) ;
   aucune licence n'est indiquée sur le site de l'auteur, son accord est à obtenir avant toute diffusion large ;
-- bâtiments HD (en cours, Strasbourg) : [maquette 3D 2022 de l'Eurométropole de Strasbourg](https://data.strasbourg.eu/explore/dataset/odata3d_maquette_2022/),
-  licence Etalab 2.0 ; seule la géométrie LoD2 (OBJ) est lue, par lecture partielle des archives
-  (`src/renderer/src/services/hdService.ts`).
+- bâtiments HD (en cours), seule la géométrie est lue, jamais les textures :
+  - Strasbourg : [maquette 3D 2022 de l'Eurométropole de Strasbourg](https://data.strasbourg.eu/explore/dataset/odata3d_maquette_2022/),
+    licence Etalab 2.0 ; LoD2 (OBJ), par lecture partielle des archives (`services/hdService.ts`) ;
+  - Lille : [maquette 3D 2020 de la Métropole européenne de Lille](https://www.data.gouv.fr/datasets/maquette-3d-2020-mel-1),
+    Licence Ouverte 2.0 ; maillage 3D Tiles (`services/meshService.ts`) ;
+  - Clermont-Ferrand : [maquette 3D 2024 du CRAIG](https://www.data.gouv.fr/datasets/maquette-3d-batiments-clermont-ferrand-2024),
+    Licence Ouverte 2.0 ; LoD2.2 en 3D Tiles, sur une partie de la métropole (`services/clermontService.ts`) ;
+  - Montpellier, sur ordinateur seulement : [bâtiments 3D 2020 de Montpellier Méditerranée Métropole](https://data.montpellier3m.fr/dataset/batiments-3d-de-la-ville-et-metropole-de-montpellier),
+    licence ODbL ; CityGML LoD2.2, par lecture partielle de l'archive (`services/montpellierService.ts`).
