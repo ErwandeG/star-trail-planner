@@ -35,6 +35,7 @@ export function androidPlatform(): Platform {
       void Screen.keepAwake({ on })
     },
     canLocate: true,
+    readsWithoutCors: false,
     async locate() {
       let perm = await Geolocation.checkPermissions()
       if (perm.location !== 'granted') perm = await Geolocation.requestPermissions({ permissions: ['location'] })

@@ -10,6 +10,7 @@ import { loadLilleMesh } from './meshService'
 import { loadMontpellierBuildings } from './montpellierService'
 import { zonesNear } from '../domain/scene3d/montpellierZones'
 import { buildTerrainAsync } from './terrainClient'
+import { platform } from '../platform'
 
 const WMS = 'https://data.geopf.fr/wms-r'
 const WFS = 'https://data.geopf.fr/wfs/ows'
@@ -54,7 +55,8 @@ function inLille(lat: number, lon: number): boolean {
 function hdLoader(lat: number, lon: number, radius: number): typeof loadHdBuildings {
   if (inLille(lat, lon)) return loadLilleMesh
   const p = toLambert93(lat, lon)
-  if (zonesNear(p.x, p.y, radius + 60).length > 0) return loadMontpellierBuildings
+  // Montpellier : serveur sans CORS, lisible seulement sur ordinateur ; ailleurs, bâtiments reconstruits.
+  if (zonesNear(p.x, p.y, radius + 60).length > 0) return platform.readsWithoutCors ? loadMontpellierBuildings : async () => null
   return loadHdBuildings
 }
 

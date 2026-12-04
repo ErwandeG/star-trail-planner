@@ -26,6 +26,7 @@ export function desktopPlatform(): Platform {
       // L'ordinateur gère sa mise en veille lui-même.
     },
     canLocate: false,
+    readsWithoutCors: true,
     locate() {
       return Promise.reject(new Error('Position indisponible sur ordinateur.'))
     }

@@ -14,6 +14,11 @@ export interface Platform {
   readonly canExportImage: boolean
   /** Position GPS disponible (« Je suis ici »). */
   readonly canLocate: boolean
+  /**
+   * L'app lit les serveurs qui n'envoient pas d'en-têtes CORS (ordinateur : Electron les ajoute).
+   * Sert aux bâtiments HD de Montpellier.
+   */
+  readonly readsWithoutCors: boolean
   /** Enregistre (ordinateur) ou partage (téléphone : galerie, messagerie…) une image PNG. */
   saveImage(canvas: HTMLCanvasElement, fileName: string): Promise<void>
   /**
