@@ -123,13 +123,69 @@ export function hdCovers(tiles: readonly HdTileFrame[], x: number, y: number): b
   return false
 }
 
-/** Couverture des bâtiments HD : un cercle autour de l'ancre (maillage de Lille) ou des dalles (Strasbourg). */
+/**
+ * Cases carrées (Lambert 93) qui ont des bâtiments HD : pour une maquette qui ne couvre qu'une partie
+ * de la ville (Clermont-Ferrand), seuls les bâtiments reconstruits de ces cases sont remplacés.
+ */
+export interface HdCoverMask {
+  x0: number
+  y0: number
+  cell: number
+  cols: number
+  rows: number
+  bits: Uint8Array
+}
+
+/** Taille des cases du masque de couverture (m). */
+export const COVER_CELL_M = 20
+
+/**
+ * Masque des cases touchées par les triangles ([x − ax, y − ay, z] à la suite) jusqu'à `reach` de
+ * l'ancre, élargi d'une case : un bâtiment reconstruit dont le centre tombe juste à côté est remplacé.
+ */
+export function coverMaskFrom(t: ArrayLike<number>, ax: number, ay: number, reach: number, cell = COVER_CELL_M): HdCoverMask {
+  const x0 = ax - reach - cell
+  const y0 = ay - reach - cell
+  const cols = Math.ceil((2 * (reach + cell)) / cell)
+  const rows = cols
+  const hit = new Uint8Array(cols * rows)
+  for (let k = 0; k + 8 < t.length; k += 9) {
+    const i = Math.floor((ax + (t[k] + t[k + 3] + t[k + 6]) / 3 - x0) / cell)
+    const j = Math.floor((ay + (t[k + 1] + t[k + 4] + t[k + 7]) / 3 - y0) / cell)
+    if (i >= 0 && i < cols && j >= 0 && j < rows) hit[j * cols + i] = 1
+  }
+  const bits = new Uint8Array(cols * rows)
+  for (let j = 0; j < rows; j++) {
+    for (let i = 0; i < cols; i++) {
+      if (!hit[j * cols + i]) continue
+      for (let b = Math.max(0, j - 1); b <= Math.min(rows - 1, j + 1); b++) {
+        for (let a = Math.max(0, i - 1); a <= Math.min(cols - 1, i + 1); a++) bits[b * cols + a] = 1
+      }
+    }
+  }
+  return { x0, y0, cell, cols, rows, bits }
+}
+
+/** Le point (Lambert 93) est-il dans une case du masque ? */
+export function maskCovers(m: HdCoverMask, x: number, y: number): boolean {
+  const i = Math.floor((x - m.x0) / m.cell)
+  const j = Math.floor((y - m.y0) / m.cell)
+  return i >= 0 && i < m.cols && j >= 0 && j < m.rows && m.bits[j * m.cols + i] === 1
+}
+
+/**
+ * Couverture des bâtiments HD : cases du masque (Clermont-Ferrand), un cercle autour de l'ancre
+ * (Lille, Montpellier) ou des dalles (Strasbourg).
+ */
 export function hdCoverage(hd: {
   anchorX: number
   anchorY: number
   tiles: readonly HdTileFrame[]
   coverRadius?: number
+  coverMask?: HdCoverMask
 }): (x: number, y: number) => boolean {
+  const mask = hd.coverMask
+  if (mask) return (x, y) => maskCovers(mask, x, y)
   const r = hd.coverRadius
   return r !== undefined ? (x, y) => Math.hypot(x - hd.anchorX, y - hd.anchorY) <= r : (x, y) => hdCovers(hd.tiles, x, y)
 }

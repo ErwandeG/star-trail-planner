@@ -6,6 +6,7 @@ import type { WalkContext } from '../domain/scene3d/walk'
 import { localFrame } from '../domain/geo/local'
 import { describeFetchError, fetchCached } from './cache'
 import { loadHdBuildings } from './hdService'
+import { clermontPartsNear, loadClermontBuildings } from './clermontService'
 import { loadLilleMesh } from './meshService'
 import { loadMontpellierBuildings } from './montpellierService'
 import { zonesNear } from '../domain/scene3d/montpellierZones'
@@ -51,9 +52,13 @@ function inLille(lat: number, lon: number): boolean {
   return Math.hypot((lat - 50.64) * 111, (lon - 3.08) * 71) < 25
 }
 
-/** Source des bâtiments HD selon le lieu : Lille, Montpellier, sinon Strasbourg (null hors de sa maquette). */
+/**
+ * Source des bâtiments HD selon le lieu : Lille, Clermont-Ferrand, Montpellier, sinon Strasbourg
+ * (null hors de sa maquette).
+ */
 function hdLoader(lat: number, lon: number, radius: number): typeof loadHdBuildings {
   if (inLille(lat, lon)) return loadLilleMesh
+  if (clermontPartsNear(lat, lon, radius + 60).length > 0) return loadClermontBuildings
   const p = toLambert93(lat, lon)
   // Montpellier : serveur sans CORS, lisible seulement sur ordinateur ; ailleurs, bâtiments reconstruits.
   if (zonesNear(p.x, p.y, radius + 60).length > 0) return platform.readsWithoutCors ? loadMontpellierBuildings : async () => null
@@ -174,6 +179,7 @@ export async function loadTerrain(
             triangles: hd.triangles,
             tiles: hd.tiles,
             coverRadius: hd.coverRadius,
+            coverMask: hd.coverMask,
             alignToGround: hd.alignToGround,
             clipToFootprints: hd.clipToFootprints
           }

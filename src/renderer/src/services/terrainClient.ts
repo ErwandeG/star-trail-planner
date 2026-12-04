@@ -1,5 +1,5 @@
 import type { Building } from '../domain/geo/buildings'
-import type { HdTileFrame } from '../domain/scene3d/hdModel'
+import type { HdCoverMask, HdTileFrame } from '../domain/scene3d/hdModel'
 import { hdCoverage } from '../domain/scene3d/hdModel'
 import type { ElevationGrid } from '../domain/scene3d/elevationGrid'
 import { buildTerrain, type TerrainMesh } from '../domain/scene3d/terrain'
@@ -18,6 +18,7 @@ export interface TerrainJob {
     triangles: Float32Array
     tiles: HdTileFrame[]
     coverRadius?: number
+    coverMask?: HdCoverMask
     alignToGround?: boolean
     clipToFootprints?: boolean
   }
