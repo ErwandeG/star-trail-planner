@@ -61,18 +61,22 @@ async function inflate(data: Uint8Array): Promise<string> {
   return new Response(stream).text()
 }
 
-/** Triangles LoD2 d'une dalle, dans le repère des OBJ (CC48 décalé), depuis le cache ou le réseau. */
 /** Avancement des bâtiments HD : fichiers OBJ lus sur le total connu (les dalles en cache comptent d'emblée). */
-interface HdCounter {
+export interface HdCounter {
   done: number
   total: number
   report(): void
 }
 
-async function tileTriangles(name: string, url: string, counter?: HdCounter): Promise<Float32Array> {
-  const hit = await cacheGet(CACHE_KEY + name)
-  if (hit) return new Float32Array(hit)
-
+/**
+ * Triangles des fichiers OBJ d'une archive zip distante dont le nom correspond à `wanted`, par
+ * lecture partielle : sommaire de l'archive, puis seulement ces fichiers. Coordonnées des OBJ telles quelles.
+ */
+export async function zipObjTriangles(
+  url: string,
+  wanted: RegExp,
+  counter?: HdCounter
+): Promise<Float32Array<ArrayBuffer>> {
   // Fin de l'archive : sommaire (répertoire central). On relit plus large s'il est coupé.
   let entries: ZipEntry[] | null = null
   for (const tailSize of [300_000, 3_000_000]) {
@@ -95,17 +99,17 @@ async function tileTriangles(name: string, url: string, counter?: HdCounter): Pr
   }
   if (!entries) throw new Error('Maquette 3D : sommaire de dalle illisible')
 
-  const wanted = entries.filter((e) => LOD2.test(e.name))
+  const files = entries.filter((e) => wanted.test(e.name))
   if (counter) {
-    counter.total += wanted.length
+    counter.total += files.length
     counter.report()
   }
-  const parts: Float32Array[] = new Array(wanted.length)
+  const parts: Float32Array[] = new Array(files.length)
   let next = 0
   async function worker(): Promise<void> {
-    while (next < wanted.length) {
+    while (next < files.length) {
       const k = next++
-      const e = wanted[k]
+      const e = files[k]
       // En-tête local (30 octets + nom + champ extra, au plus quelques centaines d'octets) puis données.
       const local = await range(url, `bytes=${e.localHeaderOffset}-${e.localHeaderOffset + 1024 + e.compressedSize}`)
       const data = entryData(local, e)
@@ -117,13 +121,21 @@ async function tileTriangles(name: string, url: string, counter?: HdCounter): Pr
       }
     }
   }
-  await Promise.all(Array.from({ length: Math.min(PARALLEL, wanted.length) }, worker))
+  await Promise.all(Array.from({ length: Math.min(PARALLEL, files.length) }, worker))
   const out = new Float32Array(parts.reduce((s, p) => s + p.length, 0))
   let o = 0
   for (const p of parts) {
     out.set(p, o)
     o += p.length
   }
+  return out
+}
+
+/** Triangles LoD2 d'une dalle, dans le repère des OBJ (CC48 décalé), depuis le cache ou le réseau. */
+async function tileTriangles(name: string, url: string, counter?: HdCounter): Promise<Float32Array> {
+  const hit = await cacheGet(CACHE_KEY + name)
+  if (hit) return new Float32Array(hit)
+  const out = await zipObjTriangles(url, LOD2, counter)
   void cachePut(CACHE_KEY + name, out.buffer)
   return out
 }

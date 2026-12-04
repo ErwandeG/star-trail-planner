@@ -322,8 +322,12 @@ setupSearch(
   }
 )
 
-// Montpellier n'est disponible en HD que sur ordinateur (serveur sans CORS) : pas dans la liste du téléphone.
-if (!platform.readsWithoutCors) byId('hd-city-montpellier').remove()
+// Montpellier et Brest ne sont disponibles en HD que sur ordinateur (serveurs sans CORS) : pas dans la
+// liste du téléphone.
+if (!platform.readsWithoutCors) {
+  byId('hd-city-montpellier').remove()
+  byId('hd-city-brest').remove()
+}
 
 // Étiquette « WIP » des bâtiments HD : la liste des villes s'ouvre d'un appui (téléphone) ou au survol.
 for (const wrap of document.querySelectorAll<HTMLElement>('.wip-wrap')) {
