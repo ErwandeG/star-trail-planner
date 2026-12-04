@@ -6,6 +6,7 @@ import type { WalkContext } from '../domain/scene3d/walk'
 import { localFrame } from '../domain/geo/local'
 import { describeFetchError, fetchCached } from './cache'
 import { loadHdBuildings } from './hdService'
+import { inBrest, loadBrestBuildings } from './brestService'
 import { clermontPartsNear, loadClermontBuildings } from './clermontService'
 import { loadLilleMesh } from './meshService'
 import { loadMontpellierBuildings } from './montpellierService'
@@ -53,12 +54,14 @@ function inLille(lat: number, lon: number): boolean {
 }
 
 /**
- * Source des bâtiments HD selon le lieu : Lille, Clermont-Ferrand, Montpellier, sinon Strasbourg
+ * Source des bâtiments HD selon le lieu : Lille, Clermont-Ferrand, Brest, Montpellier, sinon Strasbourg
  * (null hors de sa maquette).
  */
 function hdLoader(lat: number, lon: number, radius: number): typeof loadHdBuildings {
   if (inLille(lat, lon)) return loadLilleMesh
   if (clermontPartsNear(lat, lon, radius + 60).length > 0) return loadClermontBuildings
+  // Brest : serveur des dalles sans CORS, lisible seulement sur ordinateur ; ailleurs, bâtiments reconstruits.
+  if (inBrest(lat, lon)) return platform.readsWithoutCors ? loadBrestBuildings : async () => null
   const p = toLambert93(lat, lon)
   // Montpellier : serveur sans CORS, lisible seulement sur ordinateur ; ailleurs, bâtiments reconstruits.
   if (zonesNear(p.x, p.y, radius + 60).length > 0) return platform.readsWithoutCors ? loadMontpellierBuildings : async () => null

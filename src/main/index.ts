@@ -37,12 +37,17 @@ function createWindow(): void {
 }
 
 /**
- * Maquette 3D de Montpellier : le serveur de la Métropole n'envoie pas d'en-têtes CORS. On les ajoute à
- * ses réponses (et on répond à la vérification préalable) pour que l'appli puisse lire l'archive par
- * morceaux. Seul ce serveur est concerné.
+ * Maquettes 3D de Montpellier et de Brest : les serveurs des métropoles n'envoient pas d'en-têtes CORS.
+ * On les ajoute à leurs réponses (et on répond à la vérification préalable) pour que l'appli puisse lire
+ * les archives par morceaux. Seuls les dossiers de ces maquettes sont concernés.
  */
-function allowMontpellierArchive(): void {
-  const filter = { urls: ['https://data.montpellier3m.fr/sites/default/files/ressources/*'] }
+function allowHdArchives(): void {
+  const filter = {
+    urls: [
+      'https://data.montpellier3m.fr/sites/default/files/ressources/*',
+      'https://echanges.brest-metropole.fr/VIPDU72/3D/*'
+    ]
+  }
   session.defaultSession.webRequest.onHeadersReceived(filter, (details, callback) => {
     const headers = { ...details.responseHeaders }
     headers['Access-Control-Allow-Origin'] = ['*']
@@ -54,7 +59,7 @@ function allowMontpellierArchive(): void {
 }
 
 app.whenReady().then(() => {
-  allowMontpellierArchive()
+  allowHdArchives()
   createWindow()
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()

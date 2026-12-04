@@ -126,5 +126,7 @@ Données tierces, sous leur propre licence :
     Licence Ouverte 2.0 ; maillage 3D Tiles (`services/meshService.ts`) ;
   - Clermont-Ferrand : [maquette 3D 2024 du CRAIG](https://www.data.gouv.fr/datasets/maquette-3d-batiments-clermont-ferrand-2024),
     Licence Ouverte 2.0 ; LoD2.2 en 3D Tiles, sur une partie de la métropole (`services/clermontService.ts`) ;
+  - Brest, sur ordinateur seulement : [maquette 3D de Brest métropole](https://www.data.gouv.fr/datasets/3d-decoupage-du-territoire-en-dalles-de-819-20m),
+    Licence Ouverte 2.0 ; LoD2 (OBJ), par lecture partielle des dalles (`services/brestService.ts`) ;
   - Montpellier, sur ordinateur seulement : [bâtiments 3D 2020 de Montpellier Méditerranée Métropole](https://data.montpellier3m.fr/dataset/batiments-3d-de-la-ville-et-metropole-de-montpellier),
     licence ODbL ; CityGML LoD2.2, par lecture partielle de l'archive (`services/montpellierService.ts`).
