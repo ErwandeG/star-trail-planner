@@ -1,4 +1,4 @@
-import { app, BrowserWindow, shell } from 'electron'
+import { app, BrowserWindow, session, shell } from 'electron'
 import { join } from 'node:path'
 
 // Ancien nom de l'appli (« Circumpolaire ») : on garde son dossier de données pour conserver
@@ -36,7 +36,25 @@ function createWindow(): void {
   }
 }
 
+/**
+ * Maquette 3D de Montpellier : le serveur de la Métropole n'envoie pas d'en-têtes CORS. On les ajoute à
+ * ses réponses (et on répond à la vérification préalable) pour que l'appli puisse lire l'archive par
+ * morceaux. Seul ce serveur est concerné.
+ */
+function allowMontpellierArchive(): void {
+  const filter = { urls: ['https://data.montpellier3m.fr/sites/default/files/ressources/*'] }
+  session.defaultSession.webRequest.onHeadersReceived(filter, (details, callback) => {
+    const headers = { ...details.responseHeaders }
+    headers['Access-Control-Allow-Origin'] = ['*']
+    headers['Access-Control-Allow-Headers'] = ['Range']
+    headers['Access-Control-Expose-Headers'] = ['Content-Range, Content-Length']
+    const preflight = details.method === 'OPTIONS'
+    callback({ responseHeaders: headers, ...(preflight ? { statusLine: 'HTTP/1.1 204 No Content' } : {}) })
+  })
+}
+
 app.whenReady().then(() => {
+  allowMontpellierArchive()
   createWindow()
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
