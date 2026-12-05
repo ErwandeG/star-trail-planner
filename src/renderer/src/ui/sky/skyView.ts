@@ -19,6 +19,7 @@ import {
 } from '../../domain/optics'
 import { formatParisTime, parisDayOf, parisTime, type CalendarDay } from '../../domain/time'
 import type { SceneRadius } from '../../domain/scene3d/terrain'
+import type { Decor, SpotView } from '../../domain/spots'
 import {
   DEFAULT_PREFERENCES,
   clampEyeHeight,
@@ -74,6 +75,13 @@ interface SkyElements {
   pole: HTMLButtonElement
   moon: HTMLButtonElement
   exportButton: HTMLButtonElement
+  /** Enregistre le point de vue dans Mes spots ; menu « mettre à jour » ou « nouveau spot ». */
+  saveSpot: HTMLButtonElement
+  spotMenu: HTMLElement
+  spotUpdate: HTMLButtonElement
+  spotNew: HTMLButtonElement
+  /** Message bref par-dessus la vue (point de vue enregistré…). */
+  toast: HTMLElement
   place: HTMLElement
   coords: HTMLElement
   terrain: HTMLElement
@@ -132,10 +140,24 @@ interface SkyElements {
 }
 
 export interface SkyView {
-  open(observer: Observer, night: CalendarDay): void
+  /**
+   * Ouvre la vue ; avec `view`, reprend ce point de vue (spot enregistré) plutôt que de viser le pôle,
+   * et avec `decor`, le décor des volumes 3D téléchargés du spot.
+   */
+  open(observer: Observer, night: CalendarDay, view?: SpotView, decor?: Decor): void
 }
 
-export function setupSkyView(el: SkyElements, onClose: (observer: Observer) => void): SkyView {
+/** Mes spots, vus depuis la vue 3D. */
+export interface SkySpots {
+  /** Spot de la vue : celui d'où elle a été ouverte, sinon un spot à moins de 10 m ; null s'il n'y en a pas. */
+  current(lat: number, lon: number): string | null
+  /** Met à jour ce spot avec le point de vue ; renvoie le message à afficher. */
+  update(observer: Observer, view: SpotView): string
+  /** Enregistre le point de vue comme nouveau spot ; renvoie le message à afficher. */
+  create(observer: Observer, view: SpotView): string
+}
+
+export function setupSkyView(el: SkyElements, onClose: (observer: Observer) => void, spots: SkySpots): SkyView {
   const scene = new SkyScene(el.canvas)
   const prefs = loadPreferences()
   const state = createSkyState(prefs, allStars.length)
@@ -667,6 +689,63 @@ export function setupSkyView(el: SkyElements, onClose: (observer: Observer) => v
       el.terrain.dataset.tone = 'error'
     }
   })
+  // --- Mes spots : le point de vue (lieu, visée, focale, cadrage, pose, hauteur de l'œil) ---
+  // Sans spot pour cette vue, l'étoile en crée un ; sinon elle propose de le mettre à jour ou d'en créer un autre.
+  function showSpotState(): void {
+    const name = spots.current(state.observer.lat, state.observer.lon)
+    el.saveSpot.setAttribute('aria-pressed', String(name !== null))
+    el.saveSpot.setAttribute('aria-label', name ? `Spot « ${name} » : mettre à jour ou nouveau spot` : 'Enregistrer ce point de vue dans Mes spots')
+    el.saveSpot.title = name
+      ? `Spot « ${name} » : mettre à jour son point de vue, ou enregistrer un nouveau spot`
+      : 'Enregistrer ce point de vue dans Mes spots (lieu, visée, focale, cadrage, pose)'
+  }
+  let toastTimer: ReturnType<typeof setTimeout> | undefined
+  function toast(text: string): void {
+    el.toast.textContent = text
+    el.toast.hidden = false
+    clearTimeout(toastTimer)
+    toastTimer = setTimeout(() => (el.toast.hidden = true), 3500)
+  }
+  const currentView = (): SpotView => ({
+    azimuth: (((state.azimuth % 360) + 540) % 360) - 180,
+    altitude: state.altitude,
+    roll: state.roll,
+    focalMm: state.focalMm,
+    orientation: state.orientation,
+    durationMin: state.durationMin,
+    eyeHeight: state.eyeHeight
+  })
+  const setSpotMenu = (open: boolean) => {
+    el.spotMenu.hidden = !open
+    el.saveSpot.setAttribute('aria-expanded', String(open))
+  }
+  el.saveSpot.setAttribute('aria-haspopup', 'menu')
+  el.saveSpot.addEventListener('click', (e) => {
+    e.stopPropagation()
+    const name = spots.current(state.observer.lat, state.observer.lon)
+    if (name === null) {
+      toast(spots.create(state.observer, currentView()))
+      showSpotState()
+      return
+    }
+    el.spotUpdate.textContent = `Mettre à jour « ${name} »`
+    setSpotMenu(el.spotMenu.hidden !== false)
+    if (!el.spotMenu.hidden) el.spotUpdate.focus()
+  })
+  el.spotUpdate.addEventListener('click', () => {
+    setSpotMenu(false)
+    toast(spots.update(state.observer, currentView()))
+    showSpotState()
+  })
+  el.spotNew.addEventListener('click', () => {
+    setSpotMenu(false)
+    toast(spots.create(state.observer, currentView()))
+    showSpotState()
+  })
+  document.addEventListener('click', (e) => {
+    if (!el.spotMenu.hidden && !el.spotMenu.contains(e.target as Node)) setSpotMenu(false)
+  })
+
   el.moon.addEventListener('click', () => {
     state.azimuth = unwrapAzimuth(moonInfo.azimuth, state.azimuth)
     state.altitude = moonInfo.altitude
@@ -681,6 +760,11 @@ export function setupSkyView(el: SkyElements, onClose: (observer: Observer) => v
   // Échap : retour à la carte (sauf dans un champ de saisie, où Échap annule la saisie).
   window.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape' || el.root.hidden) return
+    if (!el.spotMenu.hidden) {
+      setSpotMenu(false)
+      el.saveSpot.focus()
+      return
+    }
     const t = e.target
     if (t instanceof HTMLInputElement && t.type !== 'range' && t.type !== 'checkbox') return
     if (t instanceof HTMLSelectElement || t instanceof HTMLTextAreaElement) return
@@ -716,6 +800,7 @@ export function setupSkyView(el: SkyElements, onClose: (observer: Observer) => v
 
   function showCoords(): void {
     el.coords.textContent = `${state.observer.lat.toFixed(5)}° N, ${state.observer.lon.toFixed(5)}° E`
+    showSpotState()
     renderHud()
   }
 
@@ -788,8 +873,28 @@ export function setupSkyView(el: SkyElements, onClose: (observer: Observer) => v
   })
 
   return {
-    open(observer, night) {
+    open(observer, night, view, decor) {
       state.observer = observer
+      el.toast.hidden = true
+      setSpotMenu(false)
+      if (view) {
+        // Spot enregistré : ses réglages deviennent les réglages courants.
+        state.focalMm = view.focalMm
+        state.orientation = view.orientation
+        state.durationMin = view.durationMin
+        state.eyeHeight = view.eyeHeight
+        state.roll = view.roll
+        rememberSettings()
+      }
+      if (decor) {
+        // Volumes 3D téléchargés pour ce spot : le décor choisi au téléchargement, qui est en cache.
+        state.radius = decor.radius
+        state.showTrees = decor.showTrees
+        state.hdBuildings = decor.hdBuildings
+        state.reliefOn = decor.reliefOn
+        state.reliefDistance = decor.reliefDistanceM
+        rememberSettings()
+      }
       // Début par défaut : début de la fenêtre de nuit de la date choisie, sinon 23:00.
       const w = nightWindow(night, observer.lat, observer.lon)
       state.start = w.kind === 'none' ? parisTime(night, 23) : new Date(Math.ceil(w.start.getTime() / 60_000) * 60_000)
@@ -799,7 +904,11 @@ export function setupSkyView(el: SkyElements, onClose: (observer: Observer) => v
       comfort.apply()
       syncInputs()
       recomputeSky()
-      aimAtPole()
+      if (view) {
+        state.azimuth = view.azimuth
+        state.altitude = view.altitude
+        draw()
+      } else aimAtPole()
       layout()
       miniMap.setZone(observer.lat, observer.lon, state.radius)
       miniMap.refresh(observer.lat, observer.lon)

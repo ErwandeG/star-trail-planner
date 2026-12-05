@@ -50,13 +50,19 @@
 
         <section class="current" aria-labelledby="current-title">
           <h2 id="current-title" class="section-title">Lieu de calcul</h2>
-          <p id="current-label" class="current-label"></p>
+          <div class="current-row">
+            <p id="current-label" class="current-label"></p>
+            <button id="spot-toggle" class="spot-star" type="button" aria-pressed="false" aria-label="Ajouter à Mes spots" title="Ajouter à Mes spots"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/></svg></button>
+          </div>
           <p id="current-meta" class="current-meta"></p>
           <button id="open-sky" class="detail-action" type="button">Voir le ciel depuis le lieu de calcul</button>
           <p id="open-sky-hint" class="detail-hint">À la nuit choisie dans le calendrier. Double-cliquez sur la carte pour un autre point.</p>
-          <button id="prepare-offline" class="secondary-action" type="button">Préparer ce lieu pour le terrain</button>
-          <p id="prepare-status" class="detail-hint" role="status">Télécharge la carte, les bâtiments, le relief et la météo de ce lieu pour s’en servir sans réseau.</p>
+          <button id="prepare-offline" class="secondary-action" type="button">Télécharger les volumes 3D</button>
+          <p id="prepare-status" class="detail-hint" role="status">Télécharge la carte, les bâtiments et le relief de ce lieu pour la vue 3D sans réseau.</p>
         </section>
+
+        <!-- Ordinateur : déplie le volet « Mes spots » entre le panneau et la carte (téléphone : onglet Spots). -->
+        <button id="spots-open" class="spots-open" type="button" aria-expanded="false" aria-controls="spots-drawer"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/></svg><span>Mes spots <span id="spots-count" class="spots-count"></span></span><span class="spots-chevron" aria-hidden="true">›</span></button>
 
         <section class="calendar" aria-labelledby="calendar-title">
           <h2 id="calendar-title" class="section-title">Calendrier lunaire et météo</h2>
@@ -258,15 +264,33 @@
             Données en cache : <span id="cache-size">…</span> (limite 1 Go, les plus anciennes partent d’elles-mêmes)
             <button id="cache-clear" class="link-btn" type="button">Vider</button>
           </p>
+          <p id="cache-spots-line" class="cache-line">
+            Volumes 3D de Mes spots : <span id="cache-spots-size">…</span>, gardés par « Vider » et par le nettoyage automatique.
+            <button id="cache-clear-spots" class="link-btn" type="button">Vider le cache des spots favoris</button>
+          </p>
         </div>
       </aside>
       <div id="panel-resizer" class="panel-resizer" role="separator" aria-orientation="vertical" title="Glisser pour élargir ou réduire le panneau">
         <button id="panel-toggle" class="panel-toggle" type="button" aria-expanded="true" title="Replier le panneau">‹</button>
       </div>
 
+      <!-- Mes spots : volet dépliable sur ordinateur, onglet Spots sur téléphone. -->
+      <aside id="spots-drawer" class="spots-drawer" aria-labelledby="spots-title">
+        <div class="spots-head">
+          <h2 id="spots-title" class="spots-title">Mes spots</h2>
+          <button id="spots-add" class="spots-add" type="button" title="Ajouter le lieu de calcul à Mes spots">+ Lieu actuel</button>
+          <button id="spots-close" class="spots-close" type="button" aria-label="Replier Mes spots" title="Replier Mes spots"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg></button>
+        </div>
+        <p id="spots-weight" class="spots-weight" hidden></p>
+        <p id="spots-empty" class="detail-hint">Aucun spot pour l’instant. L’étoile du lieu de calcul l’ajoute ici ; dans la vue 3D, elle enregistre aussi le point de vue (visée, focale, cadrage, pose).</p>
+        <ul id="spots-list" class="spots-list"></ul>
+        <div id="spots-detail" class="spots-detail" hidden></div>
+      </aside>
+
       <main class="main">
         <div id="map" class="map" aria-label="Carte"></div>
         <div id="map-search" class="map-search phone-only"></div>
+        <button id="map-spot" class="map-locate map-spot spot-star phone-only" type="button" aria-pressed="false" aria-label="Ajouter à Mes spots" title="Ajouter à Mes spots"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/></svg></button>
         <button id="locate" class="map-locate phone-only" type="button" aria-label="Je suis ici" title="Je suis ici"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8"/><path d="M12 2v2M12 20v2M20 12h2M2 12h2"/></svg></button>
         <p id="map-hint" class="map-hint">Cliquez pour choisir le point · double-cliquez pour voir le ciel en 3D.</p>
 
@@ -291,6 +315,13 @@
               <button id="sky-pole" class="sky-btn sky-round" type="button" aria-label="Viser le pôle" title="Viser le pôle"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/><circle cx="12" cy="12" r="1.5"/></svg></button>
               <button id="sky-moon" class="sky-btn sky-round" type="button" aria-label="Viser la Lune" title="Viser la Lune"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg></button>
               <button id="sky-aim" class="sky-btn sky-round phone-only" type="button" aria-pressed="false" aria-label="Viser avec le téléphone" title="La vue suit le téléphone : visez à travers l’objectif arrière"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/></svg></button>
+              <div class="sky-spot-wrap">
+                <button id="sky-save-spot" class="sky-btn sky-round sky-spot" type="button" aria-pressed="false" aria-label="Enregistrer ce point de vue dans Mes spots" title="Enregistrer ce point de vue dans Mes spots"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/></svg></button>
+                <div id="sky-spot-menu" class="sky-spot-menu" role="menu" hidden>
+                  <button id="sky-spot-update" type="button" role="menuitem"></button>
+                  <button id="sky-spot-new" type="button" role="menuitem">Enregistrer comme nouveau spot</button>
+                </div>
+              </div>
               <button id="sky-export" class="sky-btn sky-round" type="button" aria-label="Exporter l’image" title="Enregistrer l’image du cadre avec le lieu, l’heure et les réglages"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 19h14"/></svg></button>
             </div>
             <button id="sky-settings" class="sky-btn sky-pill phone-only" type="button" aria-expanded="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Réglages</button>
@@ -311,6 +342,8 @@
               </div>
             </div>
 
+            <div id="sky-toast" class="sky-toast" role="status" aria-live="polite" hidden></div>
+
             <div id="sky-busy" class="sky-busy" role="status" aria-live="polite" hidden>
               <div id="sky-busy-text" class="busy-rows"></div>
             </div>
@@ -328,6 +361,7 @@
       <!-- Téléphone : onglets en bas de l'écran (masqués sur ordinateur). -->
       <nav id="phone-tabs" class="phone-tabs" role="tablist" aria-label="Sections" hidden>
         <button id="phone-tab-map" type="button" role="tab" aria-selected="true"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l6-3 6 3 6-3v13l-6 3-6-3-6 3z"/><path d="M9 4v13M15 7v13"/></svg>Carte</button>
+        <button id="phone-tab-spots" type="button" role="tab" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/></svg>Spots</button>
         <button id="phone-tab-calendar" type="button" role="tab" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M16 3v4M8 3v4M4 11h16M11 15h1M12 15v3"/></svg>Calendrier et météo</button>
         <button id="phone-tab-sky" type="button" role="tab" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3h.39a7.5 7.5 0 0 0 7.92 12.45A9 9 0 1 1 12 3z"/><path d="M17 4a2 2 0 0 0 2 2 2 2 0 0 0-2 2 2 2 0 0 0-2-2 2 2 0 0 0 2-2M19 11h2m-1-1v2"/></svg>Ciel</button>
       </nav>

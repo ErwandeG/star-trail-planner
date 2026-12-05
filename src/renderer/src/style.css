@@ -48,12 +48,17 @@ body {
 .app {
   display: grid;
   /* Panneau de gauche à largeur réglable (poignée), repliable. */
-  grid-template-columns: var(--panel-w, 380px) 6px minmax(0, 1fr);
+  /* Panneau, poignée, volet « Mes spots » (largeur nulle s'il est replié), carte ou vue 3D. */
+  grid-template-columns: var(--panel-w, 380px) 6px var(--spots-w, 0) minmax(0, 1fr);
   height: 100vh;
 }
 
+.app.spots-shown:not(.sky-mode) {
+  --spots-w: 300px;
+}
+
 .app.sky-mode.is-collapsed {
-  grid-template-columns: 0 6px minmax(0, 1fr);
+  grid-template-columns: 0 6px 0 minmax(0, 1fr);
 }
 
 /* Colonnes fixées : masquer le panneau ne décale pas la vue dans la grille. */
@@ -65,8 +70,12 @@ body {
   grid-column: 2;
 }
 
-.app > .main {
+.app > .spots-drawer {
   grid-column: 3;
+}
+
+.app > .main {
+  grid-column: 4;
 }
 
 .app.sky-mode.is-collapsed .panel {
@@ -319,6 +328,477 @@ html:not(.phone) .panel::-webkit-scrollbar {
 .current-label {
   margin: 0 0 2px;
   font-weight: 600;
+}
+
+/* Lieu de calcul et étoile « Mes spots » à sa droite. */
+.current-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.current-row .current-label {
+  flex: 1;
+  min-width: 0;
+}
+
+.spot-star {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  margin: -5px -4px 0 0;
+  padding: 0;
+  color: var(--muted);
+  background: transparent;
+  border: none;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.spot-star:hover {
+  color: var(--accent);
+  background: var(--hover);
+}
+
+.spot-star[aria-pressed='true'],
+.sky-spot[aria-pressed='true'] {
+  color: var(--accent);
+}
+
+.spot-star[aria-pressed='true'] .ico,
+.sky-spot[aria-pressed='true'] .ico {
+  fill: currentColor;
+}
+
+/* --- Mes spots : bouton du panneau, volet (ordinateur) ou onglet (téléphone) --- */
+.spots-open {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 9px 12px;
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  color: var(--text);
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  cursor: pointer;
+}
+
+.spots-open:hover,
+.spots-open[aria-expanded='true'] {
+  border-color: var(--accent);
+}
+
+.spots-open .ico {
+  color: var(--accent);
+}
+
+.spots-open > span:first-of-type {
+  flex: 1;
+}
+
+.spots-count {
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.spots-chevron {
+  color: var(--muted);
+  transition: transform 0.15s;
+}
+
+.spots-open[aria-expanded='true'] .spots-chevron {
+  transform: rotate(180deg);
+}
+
+.app.sky-mode .spots-open,
+html.phone .spots-open {
+  display: none;
+}
+
+.spots-drawer {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  height: 100vh;
+  padding: 14px 12px;
+  overflow: hidden auto;
+  background: var(--card);
+  border-right: 1px solid var(--border);
+}
+
+.app:not(.spots-shown) > .spots-drawer,
+.app.sky-mode > .spots-drawer {
+  visibility: hidden;
+  padding: 0;
+  border: none;
+}
+
+.spots-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.spots-title {
+  flex: 1;
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.spots-add,
+.spots-close {
+  font: inherit;
+  font-size: 12px;
+  color: var(--accent);
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  cursor: pointer;
+}
+
+.spots-add {
+  padding: 3px 10px;
+}
+
+.spots-close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  color: var(--muted);
+}
+
+.spots-close svg {
+  width: 10px;
+  height: 10px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+
+.spots-add:hover,
+.spots-close:hover {
+  border-color: var(--accent);
+}
+
+.spots-weight {
+  margin: -4px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.spots-drawer > .detail-hint {
+  margin: 0;
+}
+
+.spots-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.spot-tag {
+  display: inline-block;
+  align-self: flex-start;
+  padding: 1px 6px;
+  font-size: 11px;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-radius: 6px;
+}
+
+/* Fiche d'un spot (téléphone) */
+.spots-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.spots-detail[hidden] {
+  display: none;
+}
+
+.spot-back {
+  align-self: flex-start;
+  padding: 4px 0;
+  font: inherit;
+  font-size: 13px;
+  color: var(--muted);
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+.spot-detail-name {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.spot-minimap {
+  height: 140px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.spot-note-card {
+  padding: 8px 10px;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.spots-detail .detail-action {
+  margin-top: 2px;
+}
+
+.spot-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.spot-grid button {
+  padding: 7px 8px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--accent);
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  cursor: pointer;
+}
+
+.spot-grid button:disabled {
+  opacity: 0.6;
+}
+
+.spot-grid .spot-delete,
+.spot-drop {
+  color: var(--muted);
+}
+
+/* Étoiles des spots sur la carte */
+.spot-marker {
+  color: var(--accent-text);
+  filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff);
+}
+
+.spot-marker svg {
+  display: block;
+  width: 22px;
+  height: 22px;
+  fill: var(--accent);
+  stroke: var(--accent-text);
+  stroke-width: 1.4;
+}
+
+/* Étoile de la vue 3D : choix entre mettre à jour le spot et en créer un nouveau. */
+.sky-spot-wrap {
+  position: relative;
+}
+
+.sky-spot-menu {
+  position: absolute;
+  top: 0;
+  right: 52px;
+  z-index: 8;
+  display: flex;
+  flex-direction: column;
+  min-width: 230px;
+  padding: 4px;
+  background: rgb(11 18 32 / 0.95);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.sky-spot-menu[hidden] {
+  display: none;
+}
+
+.sky-spot-menu button {
+  padding: 8px 10px;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  color: var(--text);
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.sky-spot-menu button:hover,
+.sky-spot-menu button:focus-visible {
+  background: var(--hover);
+  outline: none;
+}
+
+.spots-list:empty {
+  display: none;
+}
+
+.spot {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.spot.is-current {
+  border-color: var(--accent);
+}
+
+.spot-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: 8px 10px 4px;
+  font: inherit;
+  text-align: left;
+  color: var(--text);
+  background: transparent;
+  border: none;
+  border-radius: 8px 8px 0 0;
+  cursor: pointer;
+}
+
+.spot-main:hover,
+.spot-main:focus-visible {
+  background: var(--hover);
+  outline: none;
+}
+
+.spot-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.spot-meta,
+.spot-note,
+.spot-status {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.spot-note {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.spot-status {
+  margin: 0;
+  padding: 0 10px 4px;
+}
+
+.spot-status[data-tone='error'] {
+  color: var(--error);
+}
+
+.spot-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 2px 6px 6px;
+}
+
+.spot-actions button {
+  padding: 3px 9px;
+  font: inherit;
+  font-size: 12px;
+  color: var(--accent);
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  cursor: pointer;
+}
+
+.spot-actions button:hover {
+  border-color: var(--accent);
+}
+
+.spot-actions button:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.spot-actions .spot-delete {
+  margin-left: auto;
+  color: var(--muted);
+}
+
+.spot-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+}
+
+.spot-edit label {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.spot-edit input,
+.spot-edit textarea {
+  width: 100%;
+  padding: 6px 8px;
+  font: inherit;
+  color: var(--text);
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  resize: vertical;
+}
+
+.spot-edit input:focus,
+.spot-edit textarea:focus {
+  border-color: var(--accent);
+  outline: none;
+}
+
+.spot-edit .spot-actions {
+  padding: 0;
+}
+
+/* Message bref par-dessus la vue 3D (point de vue enregistré). */
+.sky-toast {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  z-index: 7;
+  max-width: min(90%, 420px);
+  padding: 7px 14px;
+  font-size: 13px;
+  color: var(--text);
+  background: rgb(11 18 32 / 0.9);
+  border: 1px solid var(--accent);
+  border-radius: 12px;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.sky-toast[hidden] {
+  display: none;
 }
 
 .current-meta {
@@ -735,6 +1215,10 @@ html:not(.phone) .panel::-webkit-scrollbar {
   color: var(--muted);
 }
 
+.cache-line + .cache-line {
+  margin-top: 6px;
+}
+
 .link-btn {
   padding: 0;
   font: inherit;
@@ -743,6 +1227,12 @@ html:not(.phone) .panel::-webkit-scrollbar {
   border: none;
   text-decoration: underline;
   cursor: pointer;
+}
+
+.link-btn:disabled {
+  color: var(--muted);
+  text-decoration: none;
+  cursor: default;
 }
 
 .wip {
@@ -1751,6 +2241,17 @@ html.night-red::after {
   height: 24px;
 }
 
+/* Étoile de la carte (téléphone) : ajoute le point choisi à Mes spots, au-dessus de « Je suis ici ». */
+.map-locate.map-spot {
+  bottom: 156px;
+  margin: 0;
+  color: var(--text);
+}
+
+.map-locate.map-spot[aria-pressed='true'] {
+  color: var(--accent);
+}
+
 /* Recherche de la position en cours : l'icône passe en ambre. */
 .map-locate:disabled {
   color: var(--accent);
@@ -1820,6 +2321,29 @@ html.phone .main {
 
 /* Onglet Carte : la carte seule. */
 html.phone[data-tab='map'] .app > .panel {
+  display: none;
+}
+
+/* Volet « Mes spots » : seulement dans l'onglet Spots, en plein écran. */
+html.phone .app > .spots-drawer {
+  grid-column: 1;
+  grid-row: 1;
+  height: auto;
+  padding: 16px;
+  visibility: visible;
+  border: none;
+}
+
+html.phone:not([data-tab='spots']) .app > .spots-drawer {
+  display: none;
+}
+
+html.phone[data-tab='spots'] .app > .panel,
+html.phone[data-tab='spots'] .app > .main {
+  display: none;
+}
+
+html.phone .spots-close {
   display: none;
 }
 
@@ -2002,7 +2526,8 @@ html.phone .map .leaflet-top {
   top: 60px;
 }
 
-html.phone .map[hidden] ~ .map-locate {
+html.phone .map[hidden] ~ .map-locate,
+html.phone .map[hidden] ~ .map-spot {
   display: none;
 }
 
@@ -2126,4 +2651,130 @@ html.phone .group legend {
 
 html.phone .secondary-action {
   min-height: 44px;
+}
+
+/* --- Boîte de confirmation (à la place de la fenêtre du système) --- */
+.confirm-dialog {
+  width: min(380px, calc(100vw - 32px));
+  padding: 18px 18px 14px;
+  color: var(--text);
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.45);
+}
+
+.confirm-dialog::backdrop {
+  background: rgb(6 10 20 / 0.6);
+}
+
+.confirm-title {
+  margin: 0 0 8px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.confirm-message {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.confirm-actions button {
+  padding: 6px 14px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  border-radius: 20px;
+  cursor: pointer;
+}
+
+.confirm-cancel {
+  color: var(--text);
+  background: transparent;
+  border: 1px solid var(--border);
+}
+
+.confirm-cancel:hover {
+  background: var(--hover);
+}
+
+.confirm-ok {
+  color: var(--accent-text);
+  background: var(--accent);
+  border: 1px solid var(--accent);
+}
+
+.confirm-ok.is-danger {
+  color: var(--error);
+  background: var(--error-bg);
+  border-color: var(--error);
+}
+
+.confirm-actions button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Boîte « Télécharger les volumes 3D » : les réglages de l'espace Décor. */
+.decor-dialog {
+  width: min(400px, calc(100vw - 32px));
+}
+
+.decor-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+}
+
+.decor-dialog .confirm-message {
+  margin-bottom: 8px;
+}
+
+.decor-dialog .seg button {
+  white-space: nowrap;
+}
+
+.decor-label {
+  font-size: 13px;
+}
+
+.decor-relief {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.decor-relief .num {
+  width: 64px;
+  padding: 4px 6px;
+  font: inherit;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.decor-relief .num:disabled {
+  opacity: 0.5;
+}
+
+.decor-dialog .confirm-actions {
+  margin-top: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
 }

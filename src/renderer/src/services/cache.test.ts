@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { HttpError, describeFetchError, fetchCached } from './cache'
+import { HttpError, describeFetchError, fetchCached, mergeTags } from './cache'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -53,5 +53,14 @@ describe('describeFetchError', () => {
 
   it('signale une absence de connexion', () => {
     expect(describeFetchError(new TypeError('Failed to fetch'), 'X')).toBe('X : pas de connexion aux services de l’IGN.')
+  })
+})
+
+describe('mergeTags', () => {
+  it('ajoute les marques sans doublon et garde les anciennes', () => {
+    expect(mergeTags(undefined, [])).toBeUndefined()
+    expect(mergeTags(['a'], [])).toEqual(['a'])
+    expect(mergeTags(['a'], ['b', 'a'])).toEqual(['a', 'b'])
+    expect(mergeTags(undefined, ['c'])).toEqual(['c'])
   })
 })

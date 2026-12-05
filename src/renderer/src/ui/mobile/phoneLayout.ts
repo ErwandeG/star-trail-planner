@@ -1,5 +1,5 @@
 /**
- * Mise en page téléphone : trois onglets en bas (Carte, Calendrier, Ciel) au lieu du panneau latéral,
+ * Mise en page téléphone : quatre onglets en bas (Carte, Spots, Calendrier, Ciel) au lieu du panneau latéral,
  * et les réglages de la vue 3D dans un tiroir qui monte depuis le bas.
  *
  * Elle s'active sur un écran étroit, ou tactile et peu haut (téléphone en paysage) : classe `phone` sur
@@ -10,7 +10,7 @@
 /** Écran de téléphone, en portrait ou en paysage. */
 export const PHONE_QUERY = '(max-width: 760px), (pointer: coarse) and (max-height: 520px)'
 
-export type PhoneTab = 'map' | 'calendar' | 'sky'
+export type PhoneTab = 'map' | 'spots' | 'calendar' | 'sky'
 
 export interface PhoneLayout {
   /** La mise en page téléphone est active. */

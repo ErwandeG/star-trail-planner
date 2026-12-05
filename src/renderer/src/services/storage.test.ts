@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_PLACE, type Place } from '../domain/place'
-import { loadLastPlace, saveLastPlace, type KeyValueStore } from './storage'
+import { saveSpot } from '../domain/spots'
+import { loadLastPlace, loadSpots, saveLastPlace, saveSpots, type KeyValueStore } from './storage'
 
 function memoryStore(): KeyValueStore & { data: Map<string, string> } {
   const data = new Map<string, string>()
@@ -59,5 +60,18 @@ describe('dernier lieu', () => {
     }
     expect(() => saveLastPlace(kleber, broken)).not.toThrow()
     expect(loadLastPlace(broken)).toEqual(DEFAULT_PLACE)
+  })
+})
+
+describe('mes spots', () => {
+  it('relit les spots enregistrés, ou une liste vide', () => {
+    const store = memoryStore()
+    expect(loadSpots(store)).toEqual([])
+    const { spots } = saveSpot([], kleber, undefined, 1, () => 'a')
+    saveSpots(spots, store)
+    expect(loadSpots(store)).toEqual(spots)
+    store.data.set('circumpolaire.spots', '{abîmé')
+    expect(loadSpots(store)).toEqual([])
+    expect(loadSpots(null)).toEqual([])
   })
 })

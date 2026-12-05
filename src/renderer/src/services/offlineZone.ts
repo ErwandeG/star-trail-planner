@@ -1,14 +1,13 @@
 /**
- * Préparer un lieu pour le terrain : tout ce que la vue a besoin de télécharger est chargé d'avance dans
- * le cache disque (carte, contours et LiDAR des bâtiments, relief lointain, météo). Sur place, sans
- * réseau, la carte, le calendrier et la vue 3D de ce lieu fonctionnent.
+ * Télécharger les volumes 3D d'un lieu : tout ce que la vue 3D a besoin de télécharger est chargé
+ * d'avance dans le cache disque (carte, contours et LiDAR des bâtiments, relief lointain). Sur place,
+ * sans réseau, la carte et la vue 3D de ce lieu fonctionnent. La météo, périssable, n'en fait pas partie.
  */
 import type { ViewPreferences } from '../domain/preferences'
 import { cacheStats, fetchCached } from './cache'
 import { tileUrlsAround } from './mapTiles'
 import { loadReliefGrids } from './reliefService'
 import { loadTerrain } from './terrainService'
-import { loadForecast } from './weatherService'
 
 /** Téléchargements de tuiles en parallèle. */
 const TILE_CONCURRENCY = 6
@@ -46,9 +45,6 @@ export async function prepareZone(
   if (prefs.reliefOn && prefs.reliefDistanceM > prefs.radius) {
     await loadReliefGrids(terrain.lat, terrain.lon, prefs.reliefDistanceM, (d, t) => onStep(`Relief lointain : ${d} / ${t}`))
   }
-
-  onStep('Météo…')
-  await loadForecast(lat, lon).catch(() => null) // sans prévision, le reste reste utilisable
 
   return Math.max(0, (await cacheStats()).bytes - before)
 }

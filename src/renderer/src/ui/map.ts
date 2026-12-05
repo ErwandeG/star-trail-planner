@@ -48,7 +48,23 @@ export interface PlaceMap {
   movePoint(place: Place): void
   /** Place le point sans bouger la carte (clic sur la carte). */
   setPoint(place: Place): void
+  /** Étoiles de Mes spots ; un clic sur l'une la signale à `onSpot`. */
+  setSpots(spots: readonly MapSpot[]): void
 }
+
+export interface MapSpot {
+  id: string
+  name: string
+  lat: number
+  lon: number
+}
+
+const STAR_ICON = L.divIcon({
+  className: 'spot-marker',
+  html: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/></svg>',
+  iconSize: [22, 22],
+  iconAnchor: [11, 12]
+})
 
 export function createMap(
   container: HTMLElement,
@@ -56,7 +72,9 @@ export function createMap(
   /** Simple clic : choisit le point. */
   onPick: (lat: number, lon: number) => void,
   /** Double clic : ouvre la vue 3D depuis ce point. */
-  onOpen: (lat: number, lon: number) => void
+  onOpen: (lat: number, lon: number) => void,
+  /** Clic sur l'étoile d'un spot. */
+  onSpot: (id: string) => void
 ): PlaceMap {
   const map = L.map(container, {
     center: [initial.lat, initial.lon],
@@ -83,7 +101,11 @@ export function createMap(
   new ResizeObserver(() => map.invalidateSize()).observe(container)
 
   // Un cercle plutôt qu'une icône image : pas de fichier à embarquer.
+  // Au-dessus de la pollution lumineuse (couche 400) : les étoiles des spots (410), puis le point (420).
+  map.createPane('spots').style.zIndex = '410'
+  map.createPane('place').style.zIndex = '420'
   const marker = L.circleMarker([initial.lat, initial.lon], {
+    pane: 'place',
     radius: 8,
     color: '#ffffff',
     weight: 2,
@@ -91,6 +113,9 @@ export function createMap(
     fillOpacity: 1
   }).addTo(map)
   marker.bindTooltip(initial.label)
+
+  // Mes spots : une étoile par spot, sous le point du lieu de calcul.
+  const spotLayer = L.layerGroup().addTo(map)
 
   map.on('click', (e: L.LeafletMouseEvent) => onPick(e.latlng.lat, e.latlng.lng))
   map.on('dblclick', (e: L.LeafletMouseEvent) => onOpen(e.latlng.lat, e.latlng.lng))
@@ -134,6 +159,15 @@ export function createMap(
   new LpControl({ position: 'topright' }).addTo(map)
 
   return {
+    setSpots(spots) {
+      spotLayer.clearLayers()
+      for (const s of spots) {
+        L.marker([s.lat, s.lon], { icon: STAR_ICON, keyboard: false, pane: 'spots' })
+          .bindTooltip(s.name, { direction: 'top', offset: [0, -10] })
+          .on('click', () => onSpot(s.id))
+          .addTo(spotLayer)
+      }
+    },
     showPlace(place) {
       marker.setLatLng([place.lat, place.lon])
       marker.setTooltipContent(place.label)

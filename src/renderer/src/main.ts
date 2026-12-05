@@ -1,17 +1,20 @@
 import './style.css'
 import { kindLabel, type Place } from './domain/place'
+import { decorOf, type Decor, type SpotView } from './domain/spots'
 import type { CalendarDay } from './domain/time'
 import { platform } from './platform'
-import { cacheClear, cacheStats } from './services/cache'
+import { cacheClearExcept, cacheStats, cacheTagged } from './services/cache'
 import { checkPointInFrance } from './services/geocoding'
 import { prepareZone } from './services/offlineZone'
 import { loadLastPlace, loadPreferences, saveLastPlace } from './services/storage'
 import { setupCalendar } from './ui/calendar'
-import { createMap } from './ui/map'
+import { askConfirm } from './ui/confirm'
+import { createMap, type MapSpot } from './ui/map'
 import { setupPhoneLayout } from './ui/mobile/phoneLayout'
 import { setupSearch } from './ui/search'
 import { setupSidebar } from './ui/sidebar'
 import { setupSkyView, type Observer } from './ui/sky/skyView'
+import { setupSpots, type SpotsUi } from './ui/spots'
 
 function byId<T extends HTMLElement>(id: string): T {
   const el = document.getElementById(id)
@@ -43,6 +46,56 @@ function showCurrent(place: Place): void {
 let currentPlace = loadLastPlace()
 showCurrent(currentPlace)
 
+// --- Mes spots : favoris du panneau, étoile du lieu de calcul ---
+// (avant le reste : changer de lieu met l'étoile à jour ; ses actions ne servent qu'après le démarrage)
+// La carte et les onglets téléphone sont créés plus bas : les étoiles de la carte attendent la carte.
+let mapReady = false
+let mapSpots: readonly MapSpot[] = []
+const isPhoneLayout = () => document.documentElement.classList.contains('phone')
+const spots: SpotsUi = setupSpots(
+  {
+    app: document.querySelector<HTMLElement>('.app')!,
+    toggle: byId('spot-toggle'),
+    mapToggle: byId('map-spot'),
+    openButton: byId('spots-open'),
+    count: byId('spots-count'),
+    add: byId('spots-add'),
+    close: byId('spots-close'),
+    head: document.querySelector<HTMLElement>('.spots-head')!,
+    list: byId('spots-list'),
+    empty: byId('spots-empty'),
+    weight: byId('spots-weight'),
+    placeCache: byId('prepare-offline'),
+    placeCacheStatus: byId('prepare-status'),
+    detail: byId('spots-detail')
+  },
+  {
+    current: () => currentPlace,
+    isPhone: isPhoneLayout,
+    show(place) {
+      if (skyOpen) closeSky()
+      setCurrentPlace(place)
+      placeMap.showPlace(place)
+      if (isPhoneLayout()) phone.show('map')
+    },
+    showTab() {
+      if (skyOpen) closeSky()
+      phone.show('spots')
+    },
+    openSky(spot, decor) {
+      openSky({ lat: spot.lat, lon: spot.lon, label: spot.name }, calendar.selectedNight(), spot.view, spot.id, decor)
+    },
+    prepare: prepareFor,
+    defaultDecor: () => decorOf(loadPreferences()),
+    formatBytes: (b) => formatBytes(b),
+    cacheChanged: () => void showCacheSize(),
+    showOnMap(list) {
+      mapSpots = list
+      if (mapReady) placeMap.setSpots(list)
+    }
+  }
+)
+
 // --- Panneau de gauche : largeur réglable, onglets en vue 3D ---
 const sidebar = setupSidebar({
   app: document.querySelector<HTMLElement>('.app')!,
@@ -64,6 +117,11 @@ const sky = setupSkyView(
     moon: byId('sky-moon'),
     aim: byId('sky-aim'),
     exportButton: byId('sky-export'),
+    saveSpot: byId('sky-save-spot'),
+    spotMenu: byId('sky-spot-menu'),
+    spotUpdate: byId('sky-spot-update'),
+    spotNew: byId('sky-spot-new'),
+    toast: byId('sky-toast'),
     place: byId('sky-place'),
     coords: byId('sky-coords'),
     terrain: byId('sky-terrain'),
@@ -127,33 +185,76 @@ const sky = setupSkyView(
     const place: Place = { label: observer.label, lat: observer.lat, lon: observer.lon, kind: 'point' }
     placeMap.movePoint(place)
     setCurrentPlace(place)
+  },
+  {
+    current: (lat, lon) => spots.skySpot(lat, lon),
+    update: (observer, view) =>
+      spots.updateFromSky({ label: observer.label, lat: observer.lat, lon: observer.lon, kind: 'point' }, view),
+    create: (observer, view) =>
+      spots.createFromSky({ label: observer.label, lat: observer.lat, lon: observer.lon, kind: 'point' }, view)
   }
 )
 
-// --- Cache disque : taille affichée dans l'onglet Réglages, bouton pour le vider ---
+// --- Cache disque : taille affichée dans l'onglet Réglages ; « Vider » garde les volumes 3D de Mes spots ---
 const cacheSize = byId('cache-size')
 const formatBytes = (b: number) =>
   b >= 1e9 ? `${(b / 1e9).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} Go` : `${Math.round(b / 1e6)} Mo`
+const cacheSpotsSize = byId('cache-spots-size')
+const cacheSpotsClear = byId<HTMLButtonElement>('cache-clear-spots')
+/** Taille du cache, hors volumes 3D de Mes spots, et celle de ces volumes. */
+async function cacheSizes(): Promise<{ other: number; spots: number }> {
+  const [{ bytes }, spotsBytes] = await Promise.all([cacheStats(), spots.spotsCacheBytes()])
+  return { other: Math.max(0, bytes - spotsBytes), spots: spotsBytes }
+}
 async function showCacheSize(): Promise<void> {
-  cacheSize.textContent = formatBytes((await cacheStats()).bytes)
+  const { other, spots: s } = await cacheSizes()
+  cacheSize.textContent = formatBytes(other)
+  cacheSpotsSize.textContent = formatBytes(s)
+  // Rien à vider : le lien reste visible, grisé.
+  cacheSpotsClear.disabled = s === 0
+  cacheSpotsClear.title = s === 0 ? 'Aucun volume 3D de spot en cache : « Télécharger les volumes 3D » dans Mes spots' : ''
 }
 byId('cache-clear').addEventListener('click', async () => {
-  const { bytes } = await cacheStats()
-  if (!window.confirm(`Vider le cache (${formatBytes(bytes)}) ? Les zones déjà vues seront de nouveau téléchargées.`)) return
-  await cacheClear()
+  const { other, spots: s } = await cacheSizes()
+  const ok = await askConfirm({
+    title: 'Vider le cache ?',
+    message:
+      `${formatBytes(other)} de données seront supprimées : les zones déjà vues seront de nouveau téléchargées.` +
+      (s ? ` Les volumes 3D de Mes spots (${formatBytes(s)}) sont gardés.` : ''),
+    confirm: 'Vider',
+    danger: true
+  })
+  if (!ok) return
+  const kept = spots.spotZoneIds()
+  await cacheClearExcept(kept)
+  spots.cacheCleared(kept)
+  void showCacheSize()
+})
+byId('cache-clear-spots').addEventListener('click', async () => {
+  const s = await spots.spotsCacheBytes()
+  const ok = await askConfirm({
+    title: 'Vider le cache des spots favoris ?',
+    message: `Les volumes 3D téléchargés pour Mes spots (${formatBytes(s)}) seront supprimés ; il faudra du réseau pour les télécharger de nouveau.`,
+    confirm: 'Vider',
+    danger: true
+  })
+  if (!ok) return
+  await spots.clearSpotsCache()
   void showCacheSize()
 })
 byId('tab-settings').addEventListener('click', () => void showCacheSize())
 
 let skyOpen = false
-function openSky(observer: Observer, night: CalendarDay): void {
+/** Ouvre la vue 3D ; depuis un spot, elle lui reste liée jusqu'à sa fermeture. */
+function openSky(observer: Observer, night: CalendarDay, view?: SpotView, spotId?: string, decor?: Decor): void {
+  spots.link(spotId ?? null)
   skyOpen = true
   phone.show('sky')
   void showCacheSize()
   mapEl.hidden = true
   mapHint.hidden = true
   sidebar.setSkyMode(true)
-  sky.open(observer, night)
+  sky.open(observer, night, view, decor)
 }
 
 // --- Calendrier ---
@@ -182,7 +283,12 @@ const phone = setupPhoneLayout(
   {
     root: document.documentElement,
     tabBar: byId('phone-tabs'),
-    tabs: { map: byId('phone-tab-map'), calendar: byId('phone-tab-calendar'), sky: byId('phone-tab-sky') },
+    tabs: {
+      map: byId('phone-tab-map'),
+      spots: byId('phone-tab-spots'),
+      calendar: byId('phone-tab-calendar'),
+      sky: byId('phone-tab-sky')
+    },
     openSheet: byId('sky-settings'),
     closeSheet: byId('sheet-close'),
     sheet: document.querySelector<HTMLElement>('.panel')!,
@@ -200,9 +306,13 @@ const phone = setupPhoneLayout(
   }
 )
 
-// Bouton retour (Android) : tiroir, puis vue 3D, puis onglet Carte ; sinon l'app se ferme.
+// Mise en page connue : liste ou fiche des spots selon l'écran.
+spots.refresh()
+
+// Bouton retour (Android) : tiroir, puis vue 3D, puis fiche d'un spot, puis onglet Carte ; sinon l'app se ferme.
 platform.onBack(() => {
   if (phone.closeSheet()) return true
+  if (phone.current === 'spots' && spots.closeDetail()) return true
   if (skyOpen) {
     closeSky()
     return true
@@ -232,6 +342,7 @@ function setCurrentPlace(place: Place): void {
   showCurrent(place)
   calendar.setPlace(place)
   saveLastPlace(place)
+  spots.refresh()
 }
 
 // Simple clic : choisit le point (vérifié en France). Double clic : ouvre la vue 3D depuis ce point,
@@ -265,27 +376,22 @@ const placeMap = createMap(
   async () => {
     const place = await lastPick
     if (place) openSky({ lat: place.lat, lon: place.lon, label: place.label }, calendar.selectedNight())
-  }
+  },
+  (id) => spots.focus(id)
 )
+mapReady = true
+placeMap.setSpots(mapSpots)
 
-// --- Préparer le lieu de calcul pour le terrain (sans réseau sur place) ---
-const prepareButton = byId<HTMLButtonElement>('prepare-offline')
-const prepareStatus = byId('prepare-status')
-prepareButton.addEventListener('click', async () => {
-  prepareButton.disabled = true
-  delete prepareStatus.dataset.tone
-  const place = currentPlace
-  try {
-    // Réglages de la vue 3D enregistrés : rayon, bâtiments HD, arbres, relief lointain.
-    const bytes = await prepareZone(place.lat, place.lon, loadPreferences(), (text) => (prepareStatus.textContent = text))
-    prepareStatus.textContent = `Prêt pour le terrain : ${place.label} (${formatBytes(bytes)} ajoutés au cache).`
-  } catch (e) {
-    prepareStatus.textContent = `Préparation impossible : ${(e as Error).message}`
-    prepareStatus.dataset.tone = 'error'
-  } finally {
-    prepareButton.disabled = false
-  }
-})
+// --- Volumes 3D d'un lieu en cache (vue 3D sans réseau sur place) ---
+/** Télécharge les volumes 3D du lieu avec le décor choisi dans la boîte (rayon, arbres, bâtiments HD, relief). */
+async function prepareFor(place: Place, decor: Decor, report: (text: string) => void): Promise<number> {
+  const prefs = { ...loadPreferences(), ...decor }
+  // Les données téléchargées sont marquées dans le cache : Mes spots en affiche le poids et sait les supprimer.
+  const id = `z${Date.now().toString(36)}`
+  const bytes = await cacheTagged(id, () => prepareZone(place.lat, place.lon, prefs, report))
+  spots.markPrepared(place.lat, place.lon, decor, id)
+  return bytes
+}
 
 // --- Je suis ici (téléphone) : la position GPS devient le point de vue et le lieu de calcul ---
 const locateButton = byId<HTMLButtonElement>('locate')

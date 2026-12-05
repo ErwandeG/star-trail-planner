@@ -29,6 +29,11 @@ Les versions publiées sont sur la page [Releases](https://github.com/ErwandeG/s
 
 - **Carte et lieu** : fond Plan IGN, recherche d'adresse, pollution lumineuse en surimpression ;
   sur téléphone, « Je suis ici » par le GPS.
+- **Mes spots** : lieux favoris avec un nom et une note (accès, stationnement…), en étoiles sur la
+  carte ; depuis la vue 3D, le point de vue exact (visée, focale, cadrage, pose, hauteur de l'œil) pour
+  le retrouver tel quel. « Télécharger les volumes 3D » garde en cache la carte, les bâtiments et le
+  relief d'un spot avec le décor choisi (rayon, arbres, bâtiments HD, relief lointain), pour la vue 3D
+  sans réseau ; « Vider » le cache les garde, un lien à part les supprime.
 - **Calendrier et météo** : les nuits à venir, avec la phase et les horaires de la Lune, la fenêtre
   de nuit noire et la couverture nuageuse prévue.
 - **Vue 3D à hauteur d'homme** : le ciel du lieu et de l'heure choisis, avec les filés de la pose,
