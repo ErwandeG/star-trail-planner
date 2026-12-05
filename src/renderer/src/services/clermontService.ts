@@ -7,7 +7,7 @@
  * léger dont la géométrie est complète. Le serveur envoie les en-têtes CORS : lisible aussi sur Android.
  */
 import parts from '../data/clermont-parts.json'
-import { coverMaskFrom, maskCovers } from '../domain/scene3d/hdModel'
+import { coverMaskFrom } from '../domain/scene3d/hdModel'
 import { boxDistance, selectBoxTiles, toEcef, type TileNode } from '../domain/scene3d/meshTiles'
 import { fetchCached } from './cache'
 import type { HdGeometry } from './hdService'
@@ -26,9 +26,14 @@ const ORIGIN_H = 450
 const PARTS = parts as { part: number; box: number[] }[]
 
 /** Parties de la maquette à moins de `reach` mètres du point. */
-export function clermontPartsNear(lat: number, lon: number, reach: number): number[] {
+function clermontPartsNear(lat: number, lon: number, reach: number): number[] {
   const p = toEcef(lat, lon, ORIGIN_H)
   return PARTS.filter((q) => boxDistance(q.box, p) <= reach).map((q) => q.part)
+}
+
+/** La maquette couvre-t-elle une partie du cercle de rayon `reach` autour du point ? */
+export function inClermont(lat: number, lon: number, reach: number): boolean {
+  return clermontPartsNear(lat, lon, reach).length > 0
 }
 
 /** Bâtiments autour du point jusqu'au rayon (plus 60 m), ou null hors de la maquette. */
@@ -63,7 +68,6 @@ export async function loadClermontBuildings(
     triangles,
     tiles: [],
     coverMask,
-    tileCount: tiles.length,
-    covers: (x, y) => maskCovers(coverMask, x, y)
+    tileCount: tiles.length
   }
 }

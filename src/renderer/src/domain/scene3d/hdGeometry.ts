@@ -1,19 +1,13 @@
 /**
  * Bâtiments HD (maquette 3D LoD2) placés dans la scène, et arêtes à souligner d'une soupe de triangles.
  */
+import type { HdData } from './hdModel'
 import { SurfaceKind } from './surface'
 
-/** Bâtiments HD en Lambert 93, relatifs à un point d'ancrage (voir services/hdService). */
-export interface HdBuildings {
-  anchorX: number
-  anchorY: number
-  /** Triangles [x − anchorX, y − anchorY, altitude] à la suite. */
-  triangles: Float32Array
+/** Bâtiments HD prêts pour la scène : la maquette et sa couverture (voir hdCoverage). */
+export type HdBuildings = Pick<HdData, 'anchorX' | 'anchorY' | 'triangles' | 'alignToGround' | 'clipToFootprints'> & {
+  /** Le point (Lambert 93) est-il couvert par la maquette ? Ses bâtiments reconstruits sont alors remplacés. */
   covers(x: number, y: number): boolean
-  /** Hauteurs sur l'ellipsoïde (maillage de Lille) : décalage calé sur le sol de la scène. */
-  alignToGround?: boolean
-  /** Maillage de toute la surface : seuls les triangles posés sur un bâtiment sont gardés. */
-  clipToFootprints?: boolean
 }
 
 /** Hauteur minimale au-dessus du sol d'un triangle gardé dans un maillage de surface (rue, trottoir exclus). */

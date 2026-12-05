@@ -67,7 +67,8 @@ L'application Android est la même application web, embarquée par [Capacitor](h
 ## Organisation
 
 ```
-src/main/                 processus principal Electron (fenêtre)
+src/main/                 processus principal Electron (fenêtre, en-têtes CORS des maquettes HD de
+                          Montpellier et de Brest)
 src/renderer/index.html   page de l'application
 src/renderer/src/
   main.ts                 assemblage : carte, recherche, calendrier, vue 3D, onglets du téléphone
@@ -77,8 +78,10 @@ src/renderer/src/
   domain/geo/             Lambert 93, emprises de bâtiments, repère local
   domain/scene3d/         scène 3D : sol et arbres, bâtiments, maquette HD, niveau de détail,
                           éclairage du terrain (shading), relief lointain (horizon), marche
-  services/               accès externes (IGN, Open-Meteo), cache disque, préparation hors ligne
-  data/                   catalogue d'étoiles, atlas de pollution lumineuse
+  services/               accès externes (IGN, Open-Meteo, maquettes HD des villes et leur aiguillage
+                          hdCities), cache disque, préparation hors ligne
+  data/                   catalogue d'étoiles, atlas de pollution lumineuse, parties de la maquette
+                          de Clermont-Ferrand
   ui/                     carte, recherche, calendrier, panneau latéral
   ui/mobile/              mise en page du téléphone (onglets, tiroir des réglages)
   ui/sky/                 vue du ciel (three.js), gestes, visée au téléphone, déplacement
@@ -121,7 +124,7 @@ Données tierces, sous leur propre licence :
   aucune licence n'est indiquée sur le site de l'auteur, son accord est à obtenir avant toute diffusion large ;
 - bâtiments HD (en cours), seule la géométrie est lue, jamais les textures :
   - Strasbourg : [maquette 3D 2022 de l'Eurométropole de Strasbourg](https://data.strasbourg.eu/explore/dataset/odata3d_maquette_2022/),
-    licence Etalab 2.0 ; LoD2 (OBJ), par lecture partielle des archives (`services/hdService.ts`) ;
+    licence Etalab 2.0 ; LoD2 (OBJ), par lecture partielle des archives (`services/strasbourgService.ts`) ;
   - Lille : [maquette 3D 2020 de la Métropole européenne de Lille](https://www.data.gouv.fr/datasets/maquette-3d-2020-mel-1),
     Licence Ouverte 2.0 ; maillage 3D Tiles (`services/meshService.ts`) ;
   - Clermont-Ferrand : [maquette 3D 2024 du CRAIG](https://www.data.gouv.fr/datasets/maquette-3d-batiments-clermont-ferrand-2024),

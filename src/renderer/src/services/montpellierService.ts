@@ -14,7 +14,7 @@ import { CityGmlReader } from '../domain/scene3d/cityGml'
 import { entryData, parseZipDirectory, type ZipEntry } from '../domain/scene3d/hdModel'
 import { zonesNear } from '../domain/scene3d/montpellierZones'
 import { cacheDeletePrefix, cacheGet, cachePut } from './cache'
-import type { HdGeometry } from './hdService'
+import { fetchRange, type HdGeometry } from './hdService'
 
 const ARCHIVE = 'https://data.montpellier3m.fr/sites/default/files/ressources/MMM_MMM_Bat3D.zip'
 const CACHE_KEY = 'mtp-bati-2020-v3:'
@@ -28,11 +28,15 @@ const POLYGON_MARGIN_M = 60
 
 let oldCacheCleared = false
 
-async function range(start: number, end: number | null): Promise<{ bytes: Uint8Array; total: number }> {
-  const res = await fetch(ARCHIVE, { headers: { Range: end === null ? `bytes=-${start}` : `bytes=${start}-${end}` } })
-  if (res.status !== 206) throw new Error(`Maquette de Montpellier : réponse ${res.status}`)
-  const total = Number(res.headers.get('content-range')?.split('/')[1])
-  return { bytes: new Uint8Array(await res.arrayBuffer()), total }
+/** La maquette couvre-t-elle une partie du cercle de rayon `reach` autour du point ? */
+export function inMontpellier(lat: number, lon: number, reach: number): boolean {
+  const p = toLambert93(lat, lon)
+  return zonesNear(p.x, p.y, reach).length > 0
+}
+
+/** Morceau de l'archive (avec nouveaux essais) ; l'archive entière (477 Mo) n'est jamais téléchargée. */
+function range(start: number, end: number | null): Promise<{ bytes: Uint8Array; total: number }> {
+  return fetchRange(ARCHIVE, end === null ? `bytes=-${start}` : `bytes=${start}-${end}`, true)
 }
 
 /** Sommaire de l'archive (15 zones et l'index), depuis le cache ou sa fin. */
@@ -96,9 +100,8 @@ export async function loadMontpellierBuildings(
           triangles,
           tiles: [],
           coverRadius: reach,
-          tileCount: zones.length,
-          // Bâtiments remplacés : ceux du cercle (comme pour Lille, la couverture passe à la tâche de fond).
-          covers: (x, y) => Math.hypot(x - p.x, y - p.y) <= reach
+          // Bâtiments remplacés : ceux du cercle, comme pour Lille.
+          tileCount: zones.length
         }
 
   // Toutes les cases affichées déjà en cache et valables pour ce cercle : ni réseau ni lecture du XML.

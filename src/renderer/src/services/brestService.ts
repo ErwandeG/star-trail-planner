@@ -7,7 +7,7 @@
  * principal les ajoute (voir src/main/index.ts).
  */
 import { toLambert93 } from '../domain/geo/lambert93'
-import { coverMaskFrom, maskCovers } from '../domain/scene3d/hdModel'
+import { coverMaskFrom } from '../domain/scene3d/hdModel'
 import { cacheGet, cachePut, fetchCached } from './cache'
 import { zipObjTriangles, type HdCounter, type HdGeometry } from './hdService'
 
@@ -27,13 +27,21 @@ export function inBrest(lat: number, lon: number): boolean {
   return lat > 48.3 && lat < 48.5 && lon > -4.8 && lon < -4.25
 }
 
-/** Triangles d'une dalle, dans le repère des OBJ, depuis le cache ou le réseau. */
+/**
+ * Triangles d'une dalle, dans le repère des OBJ, depuis le cache ou le réseau. Une dalle illisible
+ * (zip remplacé ou absent) est ignorée plutôt que de priver la vue de toutes les autres.
+ * Les dalles en cache ne sont pas comparées aux mises à jour de la maquette : vider le cache les relit.
+ */
 async function tileTriangles(name: string, url: string, counter: HdCounter): Promise<Float32Array> {
   const hit = await cacheGet(CACHE_KEY + name)
   if (hit) return new Float32Array(hit)
-  const out = await zipObjTriangles(url, BUILDINGS, counter)
-  void cachePut(CACHE_KEY + name, out.buffer)
-  return out
+  try {
+    const out = await zipObjTriangles(url, BUILDINGS, counter)
+    void cachePut(CACHE_KEY + name, out.buffer)
+    return out
+  } catch {
+    return new Float32Array(0)
+  }
 }
 
 /** Bâtiments des dalles qui touchent le cercle de rayon `radius` (plus 60 m), ou null hors de la maquette. */
@@ -85,7 +93,6 @@ export async function loadBrestBuildings(
     triangles,
     tiles: [],
     coverMask,
-    tileCount: tiles.length,
-    covers: (x, y) => maskCovers(coverMask, x, y)
+    tileCount: tiles.length
   }
 }

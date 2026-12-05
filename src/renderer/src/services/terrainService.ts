@@ -5,12 +5,7 @@ import { SCENE_RADIUS_M, gridResFor, sceneExtent, type TerrainMesh, type Terrain
 import type { WalkContext } from '../domain/scene3d/walk'
 import { localFrame } from '../domain/geo/local'
 import { describeFetchError, fetchCached } from './cache'
-import { loadHdBuildings } from './hdService'
-import { inBrest, loadBrestBuildings } from './brestService'
-import { clermontPartsNear, loadClermontBuildings } from './clermontService'
-import { loadLilleMesh } from './meshService'
-import { loadMontpellierBuildings } from './montpellierService'
-import { zonesNear } from '../domain/scene3d/montpellierZones'
+import { hdLoader } from './hdCities'
 import { buildTerrainAsync } from './terrainClient'
 import { platform } from '../platform'
 
@@ -48,26 +43,6 @@ async function fetchGrid(
   return { minX, maxY, res, cols, rows, values: cleanNoData(values) }
 }
 
-/** Métropole européenne de Lille (à 25 km de Lille au plus) : maillage 3D 2020 plutôt que maquette de Strasbourg. */
-function inLille(lat: number, lon: number): boolean {
-  return Math.hypot((lat - 50.64) * 111, (lon - 3.08) * 71) < 25
-}
-
-/**
- * Source des bâtiments HD selon le lieu : Lille, Clermont-Ferrand, Brest, Montpellier, sinon Strasbourg
- * (null hors de sa maquette).
- */
-function hdLoader(lat: number, lon: number, radius: number): typeof loadHdBuildings {
-  if (inLille(lat, lon)) return loadLilleMesh
-  if (clermontPartsNear(lat, lon, radius + 60).length > 0) return loadClermontBuildings
-  // Brest : serveur des dalles sans CORS, lisible seulement sur ordinateur ; ailleurs, bâtiments reconstruits.
-  if (inBrest(lat, lon)) return platform.readsWithoutCors ? loadBrestBuildings : async () => null
-  const p = toLambert93(lat, lon)
-  // Montpellier : serveur sans CORS, lisible seulement sur ordinateur ; ailleurs, bâtiments reconstruits.
-  if (zonesNear(p.x, p.y, radius + 60).length > 0) return platform.readsWithoutCors ? loadMontpellierBuildings : async () => null
-  return loadHdBuildings
-}
-
 /** Taille des pages du WFS : à 500 m, un centre-ville compte plusieurs milliers de bâtiments. */
 const WFS_PAGE = 1000
 const WFS_MAX_PAGES = 20
@@ -103,7 +78,7 @@ export type TerrainResult =
       lon: number
       movedM: number
       buildingCount: number
-      /** Dalles de bâtiments HD utilisées (0 : aucune, ou bâtiments HD désactivés). */
+      /** Morceaux de maquette HD lus : dalles, tuiles ou zones (0 : aucun, ou bâtiments HD désactivés). */
       hdTiles: number
       /** Sol et bâtiments pour se déplacer dans la scène sans la recharger. */
       walk: WalkContext
@@ -149,10 +124,10 @@ export async function loadTerrain(
         parts.mnt = f
         update()
       }),
-      // Bâtiments HD (Strasbourg, ou maillage de la métropole lilloise) : un échec n'empêche pas la vue,
-      // on garde alors les bâtiments reconstruits.
+      // Bâtiments HD de la ville (voir hdCities) : un échec n'empêche pas la vue, on garde alors les
+      // bâtiments reconstruits.
       withHd
-        ? hdLoader(geo.lat, geo.lon, radius)(geo.lat, geo.lon, radius, (done, total) => {
+        ? hdLoader(geo.lat, geo.lon, radius, platform.readsWithoutCors)(geo.lat, geo.lon, radius, (done, total) => {
             parts.hd = total ? done / total : 0
             parts.hdText = `Bâtiments HD : ${done} / ${total} fichiers`
             update()
@@ -175,18 +150,7 @@ export async function loadTerrain(
       buildings,
       radius,
       trees: options.trees !== false,
-      hd: hd
-        ? {
-            anchorX: hd.anchorX,
-            anchorY: hd.anchorY,
-            triangles: hd.triangles,
-            tiles: hd.tiles,
-            coverRadius: hd.coverRadius,
-            coverMask: hd.coverMask,
-            alignToGround: hd.alignToGround,
-            clipToFootprints: hd.clipToFootprints
-          }
-        : undefined
+      hd: hd ?? undefined
     })
     return {
       status: 'ok',

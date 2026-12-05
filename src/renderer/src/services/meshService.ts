@@ -13,6 +13,11 @@ const BASE = 'https://webimaging.lillemetropole.fr/externe/maillage/2020_mel_5cm
 const ROOT = 'Cesium_Global.json'
 const PARALLEL = 8
 
+/** Métropole européenne de Lille (à 25 km de Lille au plus). */
+export function inLille(lat: number, lon: number): boolean {
+  return Math.hypot((lat - 50.64) * 111, (lon - 3.08) * 71) < 25
+}
+
 async function json(uri: string): Promise<TileNode> {
   const doc = JSON.parse(new TextDecoder().decode(await fetchCached(BASE + uri))) as { root: TileNode }
   return doc.root
@@ -78,7 +83,7 @@ export async function b3dmToLambert(
 }
 
 /** Maillage autour du point jusqu'au rayon (plus 60 m), ou null hors de la métropole lilloise. */
-export async function loadLilleMesh(
+export async function loadLilleBuildings(
   lat: number,
   lon: number,
   radius: number,
@@ -106,7 +111,6 @@ export async function loadLilleMesh(
     // Hauteurs sur l'ellipsoïde, maillage de toute la surface : calage sur le sol et tri par emprise.
     alignToGround: true,
     clipToFootprints: true,
-    tileCount: tiles.length,
-    covers: (x, y) => Math.hypot(x - anchor.x, y - anchor.y) <= reach
+    tileCount: tiles.length
   }
 }

@@ -85,7 +85,7 @@ export function createSceneLoader(ctx: LoaderContext) {
       return
     }
     const parts = [`${res.buildingCount} bâtiment${res.buildingCount > 1 ? 's' : ''} dans les ${state.radius} m`]
-    if (res.hdTiles > 0) parts.push(`bâtiments HD (${res.hdTiles} dalle${res.hdTiles > 1 ? 's' : ''})`)
+    if (res.hdTiles > 0) parts.push(`bâtiments HD (${res.hdTiles} morceau${res.hdTiles > 1 ? 'x' : ''} de maquette)`)
     if (res.mesh.fallbackShare > 0.01) {
       parts.push(`${Math.round(res.mesh.fallbackShare * 100)} % sans LiDAR (volumes BD TOPO en orange)`)
     }

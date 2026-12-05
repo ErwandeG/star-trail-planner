@@ -1,9 +1,32 @@
 /**
- * Bâtiments HD : maquette 3D 2022 de l'Eurométropole de Strasbourg (LoD2, format OBJ, licence Etalab).
- * Lecture du sommaire d'une archive zip et des fichiers OBJ, sans réseau ni interface.
+ * Bâtiments HD, sans réseau ni interface : forme commune des maquettes de toutes les villes, couverture
+ * (dalles, cercle ou masque de cases), lecture d'archives zip et de fichiers OBJ (Strasbourg, Brest,
+ * Montpellier), dalles de la maquette de Strasbourg (CC48).
  */
 
-/** Les OBJ sont exprimés en CC48 (EPSG:3948) moins ce décalage, en mètres ; z = altitude. */
+/**
+ * Bâtiments HD autour d'un point, en Lambert 93 relatif à l'ancre (précision des flottants 32 bits).
+ * Données simples, transmissibles à une tâche de fond. Une seule des trois couvertures sert :
+ * `coverMask`, sinon `coverRadius`, sinon `tiles` (voir hdCoverage).
+ */
+export interface HdData {
+  anchorX: number
+  anchorY: number
+  /** Triangles : [x − anchorX, y − anchorY, altitude] à la suite, trois sommets par triangle. */
+  triangles: Float32Array
+  /** Emprises des dalles qui ont des bâtiments HD (Strasbourg). */
+  tiles: HdTileFrame[]
+  /** Maillage d'un seul tenant autour du point (Lille, Montpellier) : couvert jusqu'à ce rayon. */
+  coverRadius?: number
+  /** Maquette qui ne couvre qu'une partie de la ville (Clermont-Ferrand, Brest) : cases qui ont des bâtiments HD. */
+  coverMask?: HdCoverMask
+  /** Hauteurs sur l'ellipsoïde plutôt qu'altitudes : calées sur le sol à la construction (Lille). */
+  alignToGround?: boolean
+  /** Maillage de toute la surface : on n'en garde que les bâtiments, sur les emprises BD TOPO (Lille). */
+  clipToFootprints?: boolean
+}
+
+/** Strasbourg : les OBJ sont exprimés en CC48 (EPSG:3948) moins ce décalage, en mètres ; z = altitude. */
 export const HD_OFFSET_X = 2_035_000
 export const HD_OFFSET_Y = 7_255_000
 /** Côté d'une dalle de la maquette (m). Son nom donne son coin sud-ouest en millimètres CC48. */
@@ -125,7 +148,7 @@ export function hdCovers(tiles: readonly HdTileFrame[], x: number, y: number): b
 
 /**
  * Cases carrées (Lambert 93) qui ont des bâtiments HD : pour une maquette qui ne couvre qu'une partie
- * de la ville (Clermont-Ferrand), seuls les bâtiments reconstruits de ces cases sont remplacés.
+ * de la ville (Clermont-Ferrand, Brest), seuls les bâtiments reconstruits de ces cases sont remplacés.
  */
 export interface HdCoverMask {
   x0: number
@@ -174,16 +197,12 @@ export function maskCovers(m: HdCoverMask, x: number, y: number): boolean {
 }
 
 /**
- * Couverture des bâtiments HD : cases du masque (Clermont-Ferrand), un cercle autour de l'ancre
- * (Lille, Montpellier) ou des dalles (Strasbourg).
+ * Couverture des bâtiments HD : cases du masque (Clermont-Ferrand, Brest), un cercle autour de l'ancre
+ * (Lille, Montpellier) ou des dalles (Strasbourg). Seuls les bâtiments reconstruits couverts sont remplacés.
  */
-export function hdCoverage(hd: {
-  anchorX: number
-  anchorY: number
-  tiles: readonly HdTileFrame[]
-  coverRadius?: number
-  coverMask?: HdCoverMask
-}): (x: number, y: number) => boolean {
+export function hdCoverage(
+  hd: Pick<HdData, 'anchorX' | 'anchorY' | 'tiles' | 'coverRadius' | 'coverMask'>
+): (x: number, y: number) => boolean {
   const mask = hd.coverMask
   if (mask) return (x, y) => maskCovers(mask, x, y)
   const r = hd.coverRadius
